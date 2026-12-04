@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Competitor Energy Label Dashboard</title>
+<style>
+:root{--navy:#0b1f4b;--blue:#1428a0;--bg:#f3f5f9;--line:#dde2ec;--mut:#6b7385;--ok:#0f8a4b}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:#1b2233}
+header{background:var(--navy);color:#fff;padding:16px 22px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+header h1{margin:0;font-size:19px}header p{margin:3px 0 0;font-size:12px;opacity:.75}
+header .acts button{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.25);padding:8px 12px;border-radius:8px;cursor:pointer;font-size:13px;margin-left:6px}
+main{max-width:1300px;margin:0 auto;padding:16px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px}
+.kpi .v{font-size:28px;font-weight:800;color:var(--navy)}.kpi .l{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.kpi .s{font-size:12px;color:var(--mut);margin-top:2px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.filters input,.filters select{padding:9px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px;background:#fff}
+.filters input{flex:1;min-width:200px}
+.row{display:grid;grid-template-columns:280px 1fr;gap:14px;margin-bottom:14px}
+@media(max-width:900px){.row{grid-template-columns:1fr}}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;overflow:auto}
+.card h2{font-size:13px;margin:0 0 12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+.bar{display:grid;grid-template-columns:96px 1fr 40px;align-items:center;gap:8px;font-size:13px;margin:7px 0}
+.bar .t{height:14px;background:#eef1f8;border-radius:7px;overflow:hidden}.bar .f{height:100%;background:var(--blue);border-radius:7px}
+.bar.sam .f{background:#0f8a4b}.bar .n{font-weight:700;text-align:right}
+.bar small{color:var(--mut);font-weight:400}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-size:11px;text-transform:uppercase;color:var(--mut);padding:8px;border-bottom:2px solid var(--line);white-space:nowrap;cursor:pointer;user-select:none}
+td{padding:8px 7px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:hover td{background:#f8f9fd}
+.eer{display:inline-block;min-width:46px;text-align:center;font-weight:800;padding:3px 6px;border-radius:6px;background:#eef1f8;color:var(--blue)}
+.tag{font-size:11px;padding:2px 6px;border-radius:4px;background:#eef1f8;color:#3a4566;white-space:nowrap}
+.thumb{width:46px;height:46px;object-fit:cover;border-radius:6px;cursor:pointer;border:1px solid var(--line)}
+a{color:var(--blue)}
+.tabs{display:flex;gap:6px;margin-bottom:10px}.tabs button{border:1px solid var(--line);background:#fff;padding:7px 12px;border-radius:8px;cursor:pointer;font-size:13px}
+.tabs button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.empty{padding:30px;text-align:center;color:var(--mut)}
+.modal{position:fixed;inset:0;background:rgba(10,15,30,.6);display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
+.modal .box{background:#fff;border-radius:12px;max-width:820px;width:100%;max-height:92vh;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:16px}
+@media(max-width:700px){.modal .box{grid-template-columns:1fr}}
+.modal img{width:100%;border-radius:8px}.modal dl{margin:0;font-size:13px;display:grid;grid-template-columns:auto 1fr;gap:6px 12px}.modal dt{color:var(--mut)}.modal dd{margin:0;font-weight:600;word-break:break-word}
+.st{font-size:11px;font-weight:700;padding:2px 7px;border-radius:5px;white-space:nowrap}.st-Verified{background:#e7f6ee;color:#0f8a4b}.st-Pending{background:#fff4e0;color:#b26a00}.st-Photo{background:#eef1f8;color:#3a4566}
+.grp{font-size:12px;font-weight:700;color:#3a4566;margin:12px 0 2px}.grp:first-child{margin-top:0}
+.cov{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:14px}@media(max-width:800px){.cov{grid-template-columns:repeat(3,1fr)}}
+.cov div{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px;cursor:pointer;text-align:center}.cov div.on{border-color:var(--blue);box-shadow:0 0 0 2px #c9d3f5}
+.cov b{display:block;font-size:13px;color:var(--navy)}.cov span{font-size:22px;font-weight:800;color:var(--blue)}.cov small{display:block;font-size:11px;color:var(--mut)}
+.mode{display:inline-block;font-size:10px;background:#ffd666;color:#5a4300;padding:2px 6px;border-radius:4px;margin-left:6px;vertical-align:middle}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Competitor Energy Label Dashboard <span id="modeTag"></span></h1><p id="updated">Loading…</p></div>
+  <div class="acts"><button id="refresh">⟳ Refresh</button><button id="csv">⬇ Export CSV</button></div>
+</header>
+<main>
+  <div class="kpis">
+    <div class="kpi"><div class="l">Total scans</div><div class="v" id="kScans">0</div><div class="s" id="kStores"></div></div>
+    <div class="kpi"><div class="l">Models scanned</div><div class="v" id="kModels">0</div><div class="s" id="kBrands"></div></div>
+    <div class="kpi"><div class="l">Brands covered</div><div class="v" id="kVer">0/6</div><div class="s">LG · Panasonic · Condura · Carrier · Kolin · TCL</div></div>
+    <div class="kpi"><div class="l">TS reporting</div><div class="v" id="kPend">0</div><div class="s" id="kPendS"></div></div>
+  </div>
+  <div class="cov" id="cov"></div>
+  <div class="filters">
+    <input id="q" placeholder="Search model, brand, store, TS, CN…">
+    <select id="fBrand"><option value="">All brands</option></select>
+    <select id="fCat"><option value="">All product types</option></select>
+    <select id="fRegion"><option value="">All regions</option></select>
+    <select id="fTs"><option value="">All TS</option></select>
+  </div>
+  <div class="row">
+    <div class="card"><h2>Avg EER by brand (per product type)</h2><div id="bars"></div></div>
+    <div class="card">
+      <div class="tabs"><button data-t="models" class="on">By Model</button><button data-t="scans">All Scans</button></div>
+      <div id="table"></div>
+    </div>
+  </div>
+</main>
+<div class="modal" id="modal"><div class="box" id="mbox"></div></div>
+<script>
+/* ===== CONFIG: parehong Web App URL ng form (blank = test mode, binabasa ang naka-save sa device na ito) ===== */
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyoOqUUMUMmvN9xKW5PUJEJZFmZ6u2lN44abCt3A4Socsbf793_D5RRDhnQxA_QELJHiw/exec";
+/* ========================================================================================================== */
+
+const TARGET_BRANDS=['LG','PANASONIC','CONDURA','CARRIER','KOLIN','TCL'];
+const $=id=>document.getElementById(id);
+let DATA=[],tab='models',sortK='rating',sortD=-1;
+if(!SCRIPT_URL) $('modeTag').innerHTML='<span class="mode">TEST MODE</span>';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const fmt=(n,d=2)=>n===''||n==null||isNaN(n)?'–':(+n).toFixed(d);
+const dt=s=>{const d=new Date(s);return isNaN(d)?esc(s):d.toLocaleDateString('en-PH',{month:'short',day:'numeric'})+' '+d.toLocaleTimeString('en-PH',{hour:'numeric',minute:'2-digit'})};
+
+async function load(){
+  try{
+    if(SCRIPT_URL){const r=await fetch(SCRIPT_URL+'?action=list&t='+Date.now());const j=await r.json();if(!j.ok)throw new Error(j.error);DATA=j.records}
+    else DATA=JSON.parse(localStorage.getItem('els_records')||'[]');
+    DATA.forEach(r=>{r.rating=parseFloat(r.rating);r.brand=String(r.brand||'').toUpperCase();r.model=String(r.model||'').toUpperCase();});
+    $('updated').textContent='Updated '+new Date().toLocaleString('en-PH')+' · '+DATA.length+' scans';
+    fillSel('fBrand','brand');fillSel('fCat','category');fillSel('fRegion','region');fillSel('fTs','ts');render();
+  }catch(e){$('updated').textContent='Error loading: '+e.message}
+}
+function fillSel(id,k){const s=$(id),cur=s.value,first=s.options[0].outerHTML;const vals=[...new Set((k==='brand'?TARGET_BRANDS:[]).concat(DATA.map(r=>r[k]).filter(Boolean)))].sort();s.innerHTML=first+vals.map(v=>`<option${v===cur?' selected':''}>${esc(v)}</option>`).join('')}
+function filtered(){
+  const q=$('q').value.trim().toLowerCase(),b=$('fBrand').value,c=$('fCat').value,rg=$('fRegion').value,t=$('fTs').value;
+  return DATA.filter(r=>(!b||r.brand===b)&&(!c||r.category===c)&&(!rg||r.region===rg)&&(!t||r.ts===t)&&
+    (!q||[r.model,r.brand,r.store,r.ts,r.cn,r.area,r.region,r.status].join(' ').toLowerCase().includes(q)));
+}
+function groupModels(rows){
+  const m={};
+  rows.forEach(r=>{const k=r.brand+'|'+r.model;
+    if(!m[k]) m[k]={...r,stores:new Set(),scans:0,last:r.timestamp};
+    const g=m[k];g.stores.add(r.store);g.scans++;if(r.timestamp>g.last){g.last=r.timestamp;}
+    if(!g.photoUrl&&r.photoUrl) g.photoUrl=r.photoUrl;if(!g.productImage&&r.productImage) g.productImage=r.productImage;if(!g.qrLink&&r.qrLink) g.qrLink=r.qrLink;});
+  return Object.values(m).map(g=>({...g,storeCount:g.stores.size}));
+}
+function render(){
+  const rows=filtered(),models=groupModels(rows);
+  const covRows=DATA,cb=$('fBrand').value;
+  $('cov').innerHTML=TARGET_BRANDS.map(b=>{const ms=new Set(covRows.filter(r=>r.brand===b).map(r=>r.model));return `<div data-b="${b}" class="${cb===b?'on':''}"><b>${b}</b><span>${ms.size}</span><small>models scanned</small></div>`}).join('');
+  $('cov').querySelectorAll('[data-b]').forEach(el=>el.onclick=()=>{$('fBrand').value=$('fBrand').value===el.dataset.b?'':el.dataset.b;render()});
+  $('kScans').textContent=rows.length;$('kStores').textContent=new Set(rows.map(r=>r.store)).size+' stores';
+  $('kModels').textContent=models.length;$('kBrands').textContent=new Set(models.map(r=>r.brand).filter(Boolean)).size+' brands';
+  $('kVer').textContent=TARGET_BRANDS.filter(b=>rows.some(r=>r.brand===b)).length+'/'+TARGET_BRANDS.length;
+  $('kPend').textContent=new Set(rows.map(r=>r.ts).filter(Boolean)).size;$('kPendS').textContent=new Set(rows.map(r=>r.region).filter(Boolean)).size+' regions';
+  // bars per product type
+  const byCat={};models.filter(m=>!isNaN(m.rating)&&m.brand).forEach(m=>{const c=m.category||'Other';(byCat[c]=byCat[c]||{});(byCat[c][m.brand]=byCat[c][m.brand]||[]).push(m.rating)});
+  let bh='';
+  Object.keys(byCat).sort().forEach(c=>{
+    const list=Object.entries(byCat[c]).map(([b,a])=>({b,avg:a.reduce((x,y)=>x+y,0)/a.length,n:a.length})).sort((x,y)=>y.avg-x.avg);
+    const mx=Math.max(...list.map(x=>x.avg),1);const lbl=(models.find(m=>(m.category||'Other')===c&&m.ratingLabel)||{}).ratingLabel||'Rating';
+    bh+=`<div class="grp">${esc(c)} <span style="font-weight:400;color:var(--mut)">· ${esc(lbl)}</span></div>`+list.map(x=>`<div class="bar${/SAMSUNG/.test(x.b)?' sam':''}"><div>${esc(x.b)} <small>(${x.n})</small></div><div class="t"><div class="f" style="width:${x.avg/mx*100}%"></div></div><div class="n">${fmt(x.avg)}</div></div>`).join('');
+  });
+  $('bars').innerHTML=bh||'<div class="empty">Wala pang data</div>';
+  const src=tab==='models'?models:rows;
+  src.sort((a,b)=>{let x=a[sortK],y=b[sortK];if(typeof x==='number'||typeof y==='number'){x=isNaN(x)?-1e9:+x;y=isNaN(y)?-1e9:+y}else{x=String(x||'');y=String(y||'')}return (x>y?1:x<y?-1:0)*sortD});
+  const cols=tab==='models'
+    ?[['img',''],['rating','Rating'],['brand','Brand'],['model','Model'],['category','Type'],['kwh','kWh/mo'],['capacity','Capacity'],['installType','Install'],['store','Store'],['last','Scanned'],['qrLink','']]
+    :[['img',''],['timestamp','Date'],['rating','Rating'],['brand','Brand'],['model','Model'],['store','Store'],['region','Region'],['ts','TS'],['qrLink','']];
+  if(!src.length){$('table').innerHTML='<div class="empty">Wala pang scan na tugma sa filter.</div>';return}
+  $('table').innerHTML='<table><thead><tr>'+cols.map(([k,l])=>`<th data-k="${k}">${l}${k===sortK?(sortD>0?' ▲':' ▼'):''}</th>`).join('')+'</tr></thead><tbody>'+
+    src.map((r,i)=>'<tr>'+cols.map(([k])=>`<td>${cell(k,r,i)}</td>`).join('')+'</tr>').join('')+'</tbody></table>';
+  $('table').querySelectorAll('th').forEach(th=>th.onclick=()=>{const k=th.dataset.k;if(!k||k==='img')return;sortD=sortK===k?-sortD:-1;sortK=k;render()});
+  $('table').querySelectorAll('[data-i]').forEach(el=>el.onclick=()=>detail(src[+el.dataset.i]));
+}
+function cell(k,r,i){
+  switch(k){
+    case 'img':{const u=r.productImage||r.photoUrl;return u?`<img class="thumb" src="${esc(u)}" data-i="${i}" loading="lazy" onerror="this.outerHTML='<button class=tag data-i=${i}>view</button>'">`:`<button class="tag" data-i="${i}">view</button>`}
+    case 'rating':return isNaN(r.rating)?'–':`<span class="eer" title="${esc(r.ratingLabel||'')}">${fmt(r.rating)}</span>`;
+    case 'model':return r.model?`<a href="#" data-i="${i}" onclick="return false"><b>${esc(r.model)}</b></a>`:`<a href="#" data-i="${i}" onclick="return false">(pending)</a>`;
+    case 'brand':return esc(r.brand||'–');
+    case 'category':return `<span class="tag">${esc(r.category||'–')}</span>`;
+    case 'kwh':return fmt(r.kwh);
+    case 'capacity':return r.capacity?fmt(r.capacity)+' '+esc(r.capacityUnit||''):'–';
+    case 'status':return `<span class="st st-${esc(r.status||'Pending')}">${esc(r.status||'Pending')}</span>`;
+    case 'last':case 'timestamp':return dt(r[k]);
+    case 'qrLink':return (r.doeUrl||r.qrLink)?`<a href="${esc(r.doeUrl||r.qrLink)}" target="_blank" rel="noopener" title="Open DOE record">DOE↗</a>`:'–';
+    default:return esc(r[k]||'–');
+  }
+}
+function detail(r){
+  let det=[];try{det=typeof r.details==='string'&&r.details?JSON.parse(r.details):(r.details||[])}catch(e){}
+  if(!det.length) det=[['Rating',fmt(r.rating)],['Brand',r.brand],['Model',r.model],['Product Type',r.category],['Monthly kWh',r.kwh],['Capacity',r.capacity?r.capacity+' '+(r.capacityUnit||''):''],['Power Input',r.power],['CN',r.cn]];
+  if(!r.details) det=[['Rating',fmt(r.rating)],['Brand',r.brand],['Model',r.model],['Product Type',r.category],['Monthly kWh',r.kwh],['Capacity',r.capacity?r.capacity+' '+(r.capacityUnit||''):''],['Power Input',r.power?r.power+' W':''],['Refrigerant',r.refrigerant],['Installation',r.installType],['Issuance Year',r.year],['CN',r.cn]];
+  const extra=[['Store',r.store],['Region / Area',[r.region,r.area].filter(Boolean).join(' / ')],['TS',r.ts],['Scanned',dt(r.timestamp||r.last)],['Remarks',r.remarks]];
+  const pics=[r.productImage,r.photoUrl?String(r.photoUrl).replace(/sz=w\d+/,'sz=w1200'):''].filter(Boolean);
+  $('mbox').innerHTML=`<div>${pics.length?pics.map(u=>`<img src="${esc(u)}" style="margin-bottom:8px">`).join(''):'<div class="empty">No image</div>'}
+    <div style="text-align:center;margin-top:6px"><span class="eer" style="font-size:28px">${fmt(r.rating)}</span><div style="font-size:12px;color:var(--mut);margin-top:4px">${esc(r.ratingLabel||'Rating')}</div></div></div>
+    <div><dl>${det.concat(extra).filter(x=>x[1]!==''&&x[1]!=null).map(([a,b])=>`<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl>
+    ${(r.doeUrl||r.qrLink)?`<p><a href="${esc(r.doeUrl||r.qrLink)}" target="_blank" rel="noopener">Open DOE link (QR) ↗</a></p>`:''}<p><button class="tag" onclick="$('modal').style.display='none'">Close</button></p></div>`;
+  $('modal').style.display='flex';
+}
+$('modal').onclick=e=>{if(e.target.id==='modal')$('modal').style.display='none'};
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('on'));b.classList.add('on');tab=b.dataset.t;sortK=tab==='models'?'rating':'timestamp';sortD=-1;render()});
+['q','fBrand','fCat','fRegion','fTs'].forEach(id=>$(id).addEventListener('input',render));
+$('refresh').onclick=load;
+$('csv').onclick=()=>{
+  const keys=['timestamp','ts','region','area','store','category','brand','model','ratingLabel','rating','kwh','capacity','capacityUnit','power','refrigerant','installType','year','cn','qrLink','remarks','photoUrl'];
+  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const csv=[keys.join(',')].concat(filtered().map(r=>keys.map(k=>q(r[k])).join(','))).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv'}));a.download='Competitor_Energy_Labels.csv';a.click();
+};
+load();setInterval(load,60000);
+</script>
+</body>
+</html>
