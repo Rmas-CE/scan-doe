@@ -54,7 +54,7 @@ input,textarea,select{width:100%;padding:10px;border:1px solid var(--line);borde
   <div class="chips" id="chips"></div>
   <input type="file" id="cam" accept="image/*" capture="environment" hidden>
   <button class="btn primary" id="scanBtn">📷 Kunan ang Energy Label</button>
-  <p class="tip">Buong label sa picture (kita ang QR at mga numero) · diretso · maliwanag · walang glare</p>
+  <p class="tip">Issuance Year 2026 lang ang tinatanggap · Buong label sa picture (kita ang QR at mga numero) · diretso · maliwanag · walang glare</p>
   <img id="preview" alt="">
   <div class="status" id="status"></div>
   <div class="block" id="block"></div>
@@ -73,7 +73,7 @@ input,textarea,select{width:100%;padding:10px;border:1px solid var(--line);borde
     <div><label>Monthly kWh</label><input id="kwh" inputmode="decimal"></div>
     <div><label>Capacity (<span id="capUnit">kW</span>)</label><input id="capacity" inputmode="decimal"></div>
     <div><label>Power Input (W)</label><input id="power" inputmode="decimal"></div>
-    <div><label>Issuance Year</label><input id="year" inputmode="numeric"></div>
+    <div><label class="req">Issuance Year</label><input id="year" inputmode="numeric" maxlength="4"></div>
   </div>
   <label>Refrigerant</label><input id="refrigerant">
   <label>Installation Type</label><input id="installType">
@@ -90,6 +90,7 @@ input,textarea,select{width:100%;padding:10px;border:1px solid var(--line);borde
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyoOqUUMUMmvN9xKW5PUJEJZFmZ6u2lN44abCt3A4Socsbf793_D5RRDhnQxA_QELJHiw/exec";
 /* ==================================================================================================== */
 const TARGET_BRANDS=['LG','PANASONIC','CONDURA','CARRIER','KOLIN','TCL'];
+const REQUIRED_YEAR='2026'; // Issuance Year na tinatanggap lang
 
 function parseLabel(text){
   const L=text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
@@ -147,6 +148,7 @@ function status(msg,cls){const s=$('status');s.style.display=msg?'block':'none';
 function showBlock(title,msg){$('result').style.display='none';status('','info');const b=$('block');b.innerHTML='<b>'+title+'</b><small>'+msg+'</small>';b.style.display='block';if(navigator.vibrate) navigator.vibrate([80,60,80])}
 function showDup(d){const dt=d.timestamp?new Date(d.timestamp).toLocaleString('en-PH',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
   showBlock('⛔ This model is already scanned',esc([d.brand,d.model].filter(Boolean).join(' '))+'<br>Na-scan na ni '+esc(d.ts||'—')+' sa '+esc(d.store||'—')+(dt?' ('+dt+')':'')+'.<br>Hindi na ito papasok. Kunan na ang ibang model.')}
+function wrongYear(y){showBlock('⛔ Hindi '+REQUIRED_YEAR+' ang Issuance Year: '+esc(y),'Issuance Year '+REQUIRED_YEAR+' lang ang tinatanggap.<br>Kung mali ang basa ng taon, kunan ulit ang label nang mas malinaw.')}
 function notTarget(b){showBlock('⛔ Hindi target brand: '+esc(b),'Kinukuha lang: '+TARGET_BRANDS.join(', ')+'.<br>Kung mali ang basa ng brand, kunan ulit ang label.')}
 function needInfo(){for(const k of ['ts','region','store']) if(!$(k).value.trim()){$(k).focus();status('Pakilagay muna ang '+({ts:'TS Name',region:'Region',store:'Store'})[k]+'.','err');return false}
   ['ts','region','area','store'].forEach(k=>{try{localStorage.setItem('els_'+k,$(k).value.trim())}catch(e){}});return true}
@@ -254,10 +256,13 @@ $('cam').onchange=async e=>{
   $('scanBtn').disabled=false;$('scanBtn').textContent='📷 Kunan ulit / Susunod na label';
   const br=canonBrand(p.brand);
   if(p.brand&&!TARGET_BRANDS.includes(br)){notTarget(br);return}
+  if(p.year&&p.year!==REQUIRED_YEAR){wrongYear(p.year);return}
   const dup=await checkDup(p.model,qrText,p.cn);
   if(dup){showDup(dup);return}
   fill(p,br);
-  const miss=[!p.rating&&'EER',!br&&'brand',!p.model&&'model'].filter(Boolean);
+  // kapag nabasa ang taon, naka-lock; kapag hindi, i-type ng TS
+  $('year').readOnly=!!p.year;$('year').style.background=p.year?'#f3f5f9':'';
+  const miss=[!p.rating&&'EER',!br&&'brand',!p.model&&'model',!p.year&&'Issuance Year'].filter(Boolean);
   if(miss.length) status('⚠️ Hindi nabasa: '+miss.join(', ')+'. I-type o kunan ulit nang mas malapit.','warn');
   else status('✅ Nabasa. I-check ang EER at model, tapos Submit.','ok');
 };
@@ -273,7 +278,8 @@ function fill(p,br){
 }
 $('submitBtn').onclick=async()=>{
   if(!needInfo()) return;const v=k=>$(k).value.trim();
-  for(const k of ['rating','brand','model']) if(!v(k)){$(k).focus();status('Pakilagay ang '+({rating:'EER rating',brand:'Brand',model:'Model'})[k]+'.','err');return}
+  for(const k of ['rating','brand','model','year']) if(!v(k)){$(k).focus();status('Pakilagay ang '+({rating:'EER rating',brand:'Brand',model:'Model',year:'Issuance Year'})[k]+'.','err');return}
+  if(v('year')!==REQUIRED_YEAR){wrongYear(v('year'));return}
   const rec={id:'ELS-'+Date.now().toString(36).toUpperCase(),timestamp:new Date().toISOString(),ts:v('ts'),region:v('region'),area:v('area'),store:v('store'),
     brand:v('brand'),model:v('model').toUpperCase(),category:v('category'),rating:parseFloat(v('rating')),ratingLabel:$('ratingLbl').textContent,kwh:v('kwh'),capacity:v('capacity'),capacityUnit:$('capUnit').textContent,
     power:v('power'),refrigerant:v('refrigerant'),installType:v('installType'),year:v('year'),cn:v('cn').toUpperCase(),qrLink:qrText,remarks:v('remarks')};
@@ -287,6 +293,7 @@ $('submitBtn').onclick=async()=>{
         try{localStorage.setItem('els_records',JSON.stringify(list))}catch(e){rec.photoUrl='';localStorage.setItem('els_records',JSON.stringify(list))}j={ok:true}}}
     if(j.code==='duplicate') showDup(j.duplicate);
     else if(j.code==='not_target') notTarget(rec.brand);
+    else if(j.code==='wrong_year') wrongYear(rec.year);
     else if(!j.ok) throw new Error(j.error||'Server error');
     else{status('✅ Submitted: <b>'+esc(rec.brand+' '+rec.model)+'</b> · '+rec.rating.toFixed(2)+'. Kunan na ang susunod.','ok');
       $('result').style.display='none';$('preview').style.display='none';$('remarks').value='';qrText=photoData='';window.scrollTo({top:0,behavior:'smooth'})}
