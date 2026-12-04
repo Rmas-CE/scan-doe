@@ -157,9 +157,9 @@ async function checkDup(model,qr,cn){
 }
 function loadImg(f){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=r.result};r.readAsDataURL(f)})}
 function canvasOf(img,maxW){const s=Math.min(1,maxW/img.naturalWidth);const c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*s);c.height=Math.round(img.naturalHeight*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c}
-function readQR(img){for(const w of [1000,1500,700,2000]){const c=canvasOf(img,w),d=c.getContext('2d').getImageData(0,0,c.width,c.height);const q=jsQR(d.data,d.width,d.height,{inversionAttempts:'attemptBoth'});if(q&&q.data) return q.data}return ''}
+function readQR(img){for(const w of [1000,1500,700]){const c=canvasOf(img,w),d=c.getContext('2d').getImageData(0,0,c.width,c.height);const q=jsQR(d.data,d.width,d.height,{inversionAttempts:'attemptBoth'});if(q&&q.data) return q.data}return ''}
 /* ---------- Image helpers (walang ctx.filter para gumana rin sa iPhone) ---------- */
-function scaled(img,W){const s=W/img.naturalWidth,c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*s);c.height=Math.round(img.naturalHeight*s);
+function scaled(img,W){const iw=img.naturalWidth||img.width,ih=img.naturalHeight||img.height,s=W/iw,c=document.createElement('canvas');c.width=Math.round(iw*s);c.height=Math.round(ih*s);
   const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(img,0,0,c.width,c.height);return c}
 function channelCanvas(src,mode){ // mode 'gray' | 'blue'
   const w=src.width,h=src.height,d=src.getContext('2d').getImageData(0,0,w,h),p=d.data;let mn=255,mx=0;const v=new Uint8ClampedArray(w*h);
@@ -204,9 +204,21 @@ function blobCrop(img){
   const X0=Math.min(...dig.map(c=>c.x0)),X1=Math.max(...dig.map(c=>c.x1)),Y0=Math.min(...dig.map(c=>c.y0)),Y1=Math.max(...dig.map(c=>c.y1)),pad=mh*0.3;
   const g=new Uint8ClampedArray(W*H);for(let j=0;j<g.length;j++)g[j]=m[j]?0:255; // dilaw = itim na text
   return binCrop(g,W,X0-pad,Y0-pad,X1+pad*2,Y1+pad)}
-async function analyze(img){
-  const w=await getWorker(),col=scaled(img,2000),grayC=channelCanvas(col,'gray'),blueC=channelCanvas(col,'blue');
-  const r1=await w.recognize(grayC),r2=await w.recognize(blueC);
+/* Hanapin ang mismong label sa picture (asul na itaas + dilaw na ibaba) para iyon lang ang basahin */
+function labelCanvas(img,W){
+  const sm=scaled(img,400),w=sm.width,h=sm.height,p=sm.getContext('2d').getImageData(0,0,w,h).data,xs=[],ys=[];
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4,r=p[i],g=p[i+1],b=p[i+2];
+    if((b>110&&r<90&&g<100&&b-r>50)||(r>150&&g>150&&b<120)){xs.push(x);ys.push(y)}}
+  const iw=img.naturalWidth||img.width,ih=img.naturalHeight||img.height;let sx=0,sy=0,sw=iw,sh=ih;
+  if(xs.length>500){xs.sort((a,b)=>a-b);ys.sort((a,b)=>a-b);const q=(a,f)=>a[Math.floor((a.length-1)*f)],k=iw/w,pad=8;
+    const x0=Math.max(0,(q(xs,.005)-pad)*k),x1=Math.min(iw,(q(xs,.995)+pad)*k),y0=Math.max(0,(q(ys,.005)-pad)*k),y1=Math.min(ih,(q(ys,.995)+pad)*k);
+    if(x1-x0>iw*0.25&&y1-y0>ih*0.2){sx=x0;sy=y0;sw=x1-x0;sh=y1-y0}}
+  const c=document.createElement('canvas'),s=W/sw;c.width=Math.round(sw*s);c.height=Math.round(sh*s);
+  const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(img,sx,sy,sw,sh,0,0,c.width,c.height);return c}
+async function analyze(img,onProg){
+  const col=labelCanvas(img,1400),grayC=channelCanvas(col,'gray'),blueC=channelCanvas(col,'blue');
+  const [wA,wB]=await getWorkers();prog={a:0,b:0};progCb=onProg;
+  const [r1,r2]=await Promise.all([wA.recognize(grayC),wB.recognize(blueC)]);progCb=null;const w=wA;
   const a=parseLabel(r1.data.text),b=parseLabel(r2.data.text),p={};
   for(const k of new Set([...Object.keys(a),...Object.keys(b)])) p[k]=(a[k]!==''&&a[k]!=null)?a[k]:b[k];
   // piliin ang mas malinis na model (kaunting kakaibang simbolo, tamang haba)
@@ -214,15 +226,19 @@ async function analyze(img){
   window._models=[a.model,b.model];
   p.model=[b.model,a.model].filter(Boolean).sort((x,y)=>bad(x)-bad(y))[0]||'';
   p.model=String(p.model).replace(/[^A-Z0-9\/\-.+]/g,'');
-  let rt='';const crops=[anchorCrop(wordsOf(r1.data),grayC),anchorCrop(wordsOf(r2.data),grayC),blobCrop(img)];
+  let rt='';const crops=[anchorCrop(wordsOf(r1.data),grayC),anchorCrop(wordsOf(r2.data),grayC),blobCrop(col)];
   window._crops=crops.filter(Boolean).map(c=>c.toDataURL());
   for(const c of crops){rt=await readNumber(w,c);if(rt!=='')break}
   p.rating=rt!==''?rt:(a.rating!==''?a.rating:b.rating);
   if(!p.category){const t=(r1.data.text+' '+r2.data.text);p.category=/Cooling\s*Capacity|Refrigerant|Installation/i.test(t)?'Air Conditioner':/Luminous|Screen|Standby/i.test(t)?'Television':/Fresh\s*Food|Freezer|Storage\s*Volume/i.test(t)?'Refrigerator':/Wash/i.test(t)?'Washing Machine':''}
   return p}
-async function getWorker(){if(!worker) worker=await Tesseract.createWorker('eng');return worker}
+let workers=null,prog={a:0,b:0},progCb=null;
+function getWorkers(){
+  if(!workers){const mk=k=>Tesseract.createWorker('eng',1,{logger:m=>{if(m.status==='recognizing text'&&progCb){prog[k]=m.progress;progCb(Math.round((prog.a+prog.b)/2*100))}}});
+    workers=Promise.all([mk('a'),mk('b')]).catch(e=>{workers=null;throw e})}
+  return workers}
 // i-preload ang OCR habang nagfi-fill-up ang TS
-setTimeout(()=>{if(window.Tesseract) getWorker().catch(()=>{})},1500);
+setTimeout(()=>{if(window.Tesseract) getWorkers().catch(()=>{})},800);
 
 $('scanBtn').onclick=()=>{if(needInfo()) $('cam').click()};
 $('cam').onchange=async e=>{
@@ -230,10 +246,10 @@ $('cam').onchange=async e=>{
   $('block').style.display='none';$('result').style.display='none';
   const img=await loadImg(f);$('preview').src=img.src;$('preview').style.display='block';
   $('scanBtn').disabled=true;
-  status('<span class="spin"></span>Binabasa ang label… (10–20 sec)','info');
+  status('<span class="spin"></span>Inihahanda ang label…','info');
   qrText=readQR(img);photoData=canvasOf(img,1100).toDataURL('image/jpeg',.72);
   let p={};
-  try{p=await analyze(img)}
+  try{p=await analyze(img,pc=>status('<span class="spin"></span>Binabasa ang label… '+pc+'%','info'))}
   catch(err){status('❌ Hindi mabasa ang text ('+esc(err.message)+'). I-type na lang ang details.','err')}
   $('scanBtn').disabled=false;$('scanBtn').textContent='📷 Kunan ulit / Susunod na label';
   const br=canonBrand(p.brand);
