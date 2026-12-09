@@ -56,11 +56,12 @@ select:disabled{background:#f3f5f9;color:#9aa1b2}
 </style>
 </head>
 <body>
-<header><h1>Competitor Energy Label Scan <span id="modeTag"></span></h1><p>Region → TS → Store · Kunan ng picture ang DOE Energy Label — auto-basa ang EER, model at QR</p></header>
+<header><h1>Competitor Energy Label Scan <span id="modeTag"></span></h1><p>Agency → Region → TS → Store ·Kunan ng picture ang DOE Energy Label — auto-basa ang EER, model at QR</p></header>
 <main>
 <div class="card">
-  <h2><span class="n">1</span>Region · TS · Store</h2>
+  <h2><span class="n">1</span>Agency · Region · TS · Store</h2>
   <div id="pick">
+    <label class="req">Agency</label><select id="agency"></select>
     <div class="grid">
       <div><label class="req">Region</label><select id="region"></select></div>
       <div><label class="req">TS</label><select id="ts" disabled></select></div>
@@ -172,28 +173,33 @@ async function loadStores(){
   status('<span class="spin"></span>Kinukuha ang listahan ng store…','info','sstatus');
   try{const j=await apiGet('stores');STORES=j.stores.map(r=>({id:String(r[0]),name:r[1],region:r[2],ts:r[3],outbase:!!r[4],agency:r[5]||''}));mem.set('stores',STORES);status('','info','sstatus')}
   catch(e){STORES=mem.get('stores')||[];status(STORES.length?'⚠️ Walang connection — huling listahan ang gamit.':'❌ Hindi makuha ang listahan ng store. I-refresh kapag may signal.',STORES.length?'warn':'err','sstatus')}
-  if(!STORES.length&&!TEST_MODE) return;
-  if(!STORES.length) status('TEST MODE: wala pang store. Buksan ang dashboard → Admin → Stores → Import ALL STORE.xlsx.','warn','sstatus');
-  const regs=[...new Set(STORES.map(s=>s.region))].sort();
-  $('region').innerHTML='<option value="">— Region —</option>'+regs.map(r=>`<option>${esc(r)}</option>`).join('');
+  if(!STORES.length){status('❌ Wala pang laman ang listahan ng store sa server. Sabihan ang RMAS admin (kailangang i-load ang ALL STORE list).','err','sstatus');return}
+  const ags=[...new Set(STORES.map(s=>s.agency).filter(Boolean))].sort();
+  $('agency').innerHTML='<option value="">— Agency —</option>'+ags.map(a=>`<option>${esc(a)}</option>`).join('');
   const last=mem.get('pick')||{};
-  if(last.region&&regs.includes(last.region)){$('region').value=last.region;fillTs();if(last.ts)$('ts').value=last.ts}
+  if(last.agency&&ags.includes(last.agency))$('agency').value=last.agency;
+  fillRegions();
+  if(last.region&&[...$('region').options].some(o=>o.value===last.region)){$('region').value=last.region;fillTs();if(last.ts)$('ts').value=last.ts}
   const s=last.id&&STORES.find(x=>x.id===last.id);
   if(s){RTYPE=last.rtype==='Promoter'&&s.outbase?'Promoter':'TS';$('prName').value=last.prName||'';pickStore(s)}else renderList();
 }
-function fillTs(){const r=$('region').value,ts=[...new Set(STORES.filter(s=>s.region===r).map(s=>s.ts))].sort();
+const inAg=s=>!$('agency').value||s.agency===$('agency').value;
+function fillRegions(){const a=$('agency').value,regs=[...new Set(STORES.filter(inAg).map(s=>s.region))].sort();
+  $('region').innerHTML='<option value="">'+(a?'— Region ('+regs.length+') —':'— Region —')+'</option>'+regs.map(r=>`<option>${esc(r)}</option>`).join('');fillTs()}
+function fillTs(){const r=$('region').value,ts=[...new Set(STORES.filter(s=>s.region===r&&inAg(s)).map(s=>s.ts))].sort();
   const ag=t=>{const s=STORES.find(x=>x.ts===t&&x.agency);return s?' · '+s.agency:''};
   $('ts').innerHTML='<option value="">'+(r?'— TS ('+ts.length+') —':'— piliin muna ang Region —')+'</option>'+ts.map(t=>`<option value="${esc(t)}">${esc(t+ag(t))}</option>`).join('');$('ts').disabled=!r}
 function renderList(){
   const r=$('region').value,t=$('ts').value,q=nk($('sq').value);
-  if(!r&&!q){$('slist').innerHTML='<div class="none">Piliin ang Region at TS, o i-type ang pangalan ng store.</div>';return}
-  const rows=STORES.filter(s=>(!r||s.region===r)&&(!t||s.ts===t)&&(!q||nk(s.name+' '+s.id).includes(q)));
+  if(!r&&!q){$('slist').innerHTML='<div class="none">Piliin ang Agency, Region at TS, o i-type ang pangalan ng store.</div>';return}
+  const rows=STORES.filter(s=>inAg(s)&&(!r||s.region===r)&&(!t||s.ts===t)&&(!q||nk(s.name+' '+s.id).includes(q)));
   if(!t&&!q){$('slist').innerHTML='<div class="none">Piliin ang TS ('+new Set(rows.map(s=>s.ts)).size+' TS sa '+esc(r)+'), o i-type ang store.</div>';return}
   const sc=mem.get('counts')||{};
   $('slist').innerHTML=rows.length?rows.slice(0,80).map(s=>`<button data-id="${esc(s.id)}">${esc(s.name)}${s.outbase?'<span class="ob">OUTBASE</span>':''}${sc[s.id]?'<span class="cnt">✓ '+sc[s.id]+' scan</span>':''}<small>ID ${esc(s.id)}${t?'':' · '+esc(s.ts)}${s.agency?' · '+esc(s.agency):''}</small></button>`).join('')+(rows.length>80?'<div class="none">+'+(rows.length-80)+' pa — i-type para paliitin</div>':'')
     :'<div class="none">Walang store na tugma. Kung bago o wala sa listahan, sabihan ang RMAS admin.</div>';
   $('slist').querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>pickStore(STORES.find(s=>s.id===b.dataset.id)));
 }
+$('agency').onchange=()=>{fillRegions();renderList();saveMem()};
 $('region').onchange=()=>{fillTs();renderList()};
 $('ts').onchange=renderList;$('sq').oninput=renderList;
 function pickStore(s){
@@ -209,8 +215,8 @@ function setR(t){RTYPE=t;$('rTS').classList.toggle('on',t==='TS');$('rPR').class
   $('prTip').textContent=CUR&&CUR.outbase?'Outbase store: puwedeng ang Promoter ang mag-scan.':'Ang Promoter ay puwede lang sa Outbase store.';saveMem()}
 $('rTS').onclick=()=>setR('TS');$('rPR').onclick=()=>{if(CUR&&CUR.outbase)setR('Promoter')};
 $('prName').oninput=saveMem;
-function saveMem(){mem.set('pick',{region:CUR?CUR.region:$('region').value,ts:CUR?CUR.ts:$('ts').value,id:CUR?CUR.id:'',rtype:RTYPE,prName:$('prName').value.trim()});
-  if(CUR){$('region').value=CUR.region;fillTs();$('ts').value=CUR.ts}}
+function saveMem(){mem.set('pick',{agency:CUR?CUR.agency:$('agency').value,region:CUR?CUR.region:$('region').value,ts:CUR?CUR.ts:$('ts').value,id:CUR?CUR.id:'',rtype:RTYPE,prName:$('prName').value.trim()});
+  if(CUR){$('agency').value=CUR.agency||'';fillRegions();$('region').value=CUR.region;fillTs();$('ts').value=CUR.ts}}
 async function loadScanned(){
   const id=CUR.id;SCANNED=(mem.get('scanned')||{})[id]||[];showScanned();
   const j=await apiPost({action:'storeScans',storeId:id});
