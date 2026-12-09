@@ -52,7 +52,6 @@ const LocalApi = (() => {
           if (!TARGET_BRANDS.includes(r.brand)) return { ok: false, code: 'not_target' };
           if (String(r.year) !== REQUIRED_YEAR) return { ok: false, code: 'wrong_year' };
           if (!st || st.status !== 'ACTIVE') return { ok: false, code: 'store', error: 'Store not found / CLOSED' };
-          if (r.respondentType === 'Promoter' && !st.outbase) return { ok: false, code: 'promoter', error: 'Promoter ay para lang sa Outbase store.' };
           if (r.respondentType !== 'Promoter') r.respondentName = st.ts;
           Object.assign(r, { store: st.name, region: st.region, ts: st.ts, agency: st.agency || '' });
           const d = dup(st.id, r.model, r.qrLink, r.cn); if (d) return { ok: false, code: 'duplicate', duplicate: d };

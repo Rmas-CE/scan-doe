@@ -214,7 +214,7 @@ function vStores(){
   const cols=[['id','Store ID'],['name','Store'],['region','Region'],['ts','TS'],['outbase','Type',s=>s.outbase?'<span class="ob">OUTBASE</span>':'Regular'],['status','Status',s=>s.status==='ACTIVE'?'<span class="ac">ACTIVE</span>':'<span class="cl" title="'+esc(s.note)+'">CLOSED</span>'],
     ['agency','Agency'],['scans','Scans',null,'num'],['grade','Grade'],['note','Note'],['_a','',s=>`<span class="adm"><button class="abtn a-gh sm" data-ed="${esc(s.id)}">✏️</button>${s.status==='ACTIVE'?`<button class="abtn a-del sm" data-cl="${esc(s.id)}">Close</button>`:`<button class="abtn a-ok sm" data-op="${esc(s.id)}">Reopen</button>`}</span>`,'adm']];
   $('view').innerHTML=`<div class="card"><h2>Store list · ${rows.length}<span class="adm"><button class="abtn a-pri sm" id="addSt">+ Add store</button><button class="abtn a-gh sm" id="impSt">⬆ Import ALL STORE.xlsx</button><input type="file" id="impFile" accept=".xlsx,.xls,.csv" hidden></span></h2>
-    <p class="note">Galing sa ALL STORE.xlsx. Ang <b>CLOSED</b> na store ay wala na sa form at hindi na binibilang sa achievement (hindi nabubura ang mga scan nito). Ang <b>Outbase</b> store lang ang puwedeng i-scan ng Promoter.${un?` · <b style="color:var(--err)">${un} scan na hindi tugma sa store</b> (lumang scan) — buksan sa Scans tab at i-edit ang Store.`:''}${adminKey?'':' · Mag-login bilang Admin para mag-edit.'}</p><div id="smsg"></div>
+    <p class="note">Galing sa ALL STORE.xlsx. Ang <b>CLOSED</b> na store ay wala na sa form at hindi na binibilang sa achievement (hindi nabubura ang mga scan nito). TS o Promoter ay puwedeng mag-scan sa kahit anong store.${un?` · <b style="color:var(--err)">${un} scan na hindi tugma sa store</b> (lumang scan) — buksan sa Scans tab at i-edit ang Store.`:''}${adminKey?'':' · Mag-login bilang Admin para mag-edit.'}</p><div id="smsg"></div>
     ${table('stores',rows,cols,{sort:{k:'region',d:1},empty:'Wala pang store. Admin → Import ALL STORE.xlsx.'})}</div>`;
   wire('stores',rows);
   if(!adminKey) return;
@@ -284,7 +284,7 @@ function storeForm(s){
     <div><label>Region *</label><input id="s_region" list="rgList" value="${esc(s?s.region:F().r)}"><datalist id="rgList">${regs.map(v=>`<option>${esc(v)}</option>`).join('')}</datalist></div>
     <div><label>TS *</label><input id="s_ts" list="tsList" value="${esc(s?s.ts:F().t)}"><datalist id="tsList">${tss.map(v=>`<option>${esc(v)}</option>`).join('')}</datalist></div>
     <div><label>Agency *</label><input id="s_ag" list="agList" value="${esc(s?s.agency:F().a)}"><datalist id="agList">${[...new Set(STORES.map(x=>x.agency).filter(Boolean))].sort().map(v=>`<option>${esc(v)}</option>`).join('')}</datalist></div>
-    <div class="full chk"><input type="checkbox" id="s_ob"${s&&s.outbase?' checked':''}><label for="s_ob" style="margin:0;color:inherit">Outbase store — puwedeng ang Promoter ang mag-scan</label></div>
+    <div class="full chk"><input type="checkbox" id="s_ob"${s&&s.outbase?' checked':''}><label for="s_ob" style="margin:0;color:inherit">Outbase store (tag lang)</label></div>
     <div class="full"><label>Note</label><input id="s_note" value="${esc(s?s.note:'')}"></div></div>
     <p><button class="abtn a-pri" id="ssave">💾 Save</button><button class="abtn a-gh" id="scancel">Cancel</button></p><div id="emsg"></div>
     ${s?'<p class="note">Ang lumang scan ay hindi binabago (naka-save ang Region / TS sa oras ng scan). Ang achievement ay susunod sa bagong TS / Region.</p>':''}</div>`;
