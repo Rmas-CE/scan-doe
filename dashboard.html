@@ -4,249 +4,373 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Competitor Energy Label Dashboard</title>
+<script src="config.js"></script>
 <style>
-:root{--navy:#0b1f4b;--blue:#1428a0;--bg:#f3f5f9;--line:#dde2ec;--mut:#6b7385;--ok:#0f8a4b}
+:root{--navy:#0b1f4b;--blue:#1428a0;--bg:#f3f5f9;--line:#dde2ec;--mut:#6b7385;--ok:#0f8a4b;--warn:#b26a00;--err:#c0262d}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:#1b2233}
 header{background:var(--navy);color:#fff;padding:16px 22px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
 header h1{margin:0;font-size:19px}header p{margin:3px 0 0;font-size:12px;opacity:.75}
 header .acts button{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.25);padding:8px 12px;border-radius:8px;cursor:pointer;font-size:13px;margin-left:6px}
 main{max-width:1300px;margin:0 auto;padding:16px}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:14px}
 .kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px}
 .kpi .v{font-size:28px;font-weight:800;color:var(--navy)}.kpi .l{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
 .kpi .s{font-size:12px;color:var(--mut);margin-top:2px}
-.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.kpi .pb{height:8px;background:#eef1f8;border-radius:4px;margin-top:8px;overflow:hidden}.kpi .pb div{height:100%;background:var(--ok)}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 .filters input,.filters select{padding:9px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px;background:#fff}
 .filters input{flex:1;min-width:200px}
-.row{display:grid;grid-template-columns:280px 1fr;gap:14px;margin-bottom:14px}
-@media(max-width:900px){.row{grid-template-columns:1fr}}
-.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;overflow:auto}
-.card h2{font-size:13px;margin:0 0 12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+.tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}.tabs button{border:1px solid var(--line);background:#fff;padding:8px 13px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600;color:#3a4566}
+.tabs button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.tabs .c{font-weight:400;opacity:.7;margin-left:4px}
+.two{display:grid;grid-template-columns:1fr 1.4fr;gap:14px}@media(max-width:1200px){.two{grid-template-columns:1fr}}
+.row{display:grid;grid-template-columns:280px 1fr;gap:14px}@media(max-width:900px){.row{grid-template-columns:1fr}}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;overflow:auto;margin-bottom:14px}
+.card h2{font-size:13px;margin:0 0 12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .bar{display:grid;grid-template-columns:96px 1fr 40px;align-items:center;gap:8px;font-size:13px;margin:7px 0}
 .bar .t{height:14px;background:#eef1f8;border-radius:7px;overflow:hidden}.bar .f{height:100%;background:var(--blue);border-radius:7px}
-.bar.sam .f{background:#0f8a4b}.bar .n{font-weight:700;text-align:right}
-.bar small{color:var(--mut);font-weight:400}
+.bar .n{font-weight:700;text-align:right}.bar small{color:var(--mut);font-weight:400}
 table{width:100%;border-collapse:collapse;font-size:13px}
-th{text-align:left;font-size:11px;text-transform:uppercase;color:var(--mut);padding:8px;border-bottom:2px solid var(--line);white-space:nowrap;cursor:pointer;user-select:none}
-td{padding:8px 7px;border-bottom:1px solid var(--line);vertical-align:middle}
-tr:hover td{background:#f8f9fd}
+th{text-align:left;font-size:11px;text-transform:uppercase;color:var(--mut);padding:8px;border-bottom:2px solid var(--line);white-space:nowrap;cursor:pointer;user-select:none;position:sticky;top:0;background:#fff}
+td{padding:7px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:hover td{background:#f8f9fd}tr.click{cursor:pointer}tr.sel td{background:#eef1f8}
+td.num,th.num{text-align:right}
+.prog{display:flex;align-items:center;gap:8px;min-width:120px}.prog .t{flex:1;height:10px;background:#eef1f8;border-radius:5px;overflow:hidden}.prog .f{height:100%;border-radius:5px}
+.prog b{width:42px;text-align:right;font-size:12px}
 .eer{display:inline-block;min-width:46px;text-align:center;font-weight:800;padding:3px 6px;border-radius:6px;background:#eef1f8;color:var(--blue)}
-.tag{font-size:11px;padding:2px 6px;border-radius:4px;background:#eef1f8;color:#3a4566;white-space:nowrap}
+.tag{font-size:11px;padding:2px 6px;border-radius:4px;background:#eef1f8;color:#3a4566;white-space:nowrap;border:0;cursor:pointer}
+.ob{font-size:10px;font-weight:700;background:#fff4e0;color:var(--warn);padding:2px 6px;border-radius:4px;white-space:nowrap}
+.cl{font-size:10px;font-weight:700;background:#fde8e9;color:var(--err);padding:2px 6px;border-radius:4px}
+.ac{font-size:10px;font-weight:700;background:#e7f6ee;color:var(--ok);padding:2px 6px;border-radius:4px}
 .thumb{width:46px;height:46px;object-fit:cover;border-radius:6px;cursor:pointer;border:1px solid var(--line)}
 a{color:var(--blue)}
-.tabs{display:flex;gap:6px;margin-bottom:10px}.tabs button{border:1px solid var(--line);background:#fff;padding:7px 12px;border-radius:8px;cursor:pointer;font-size:13px}
-.tabs button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
 .empty{padding:30px;text-align:center;color:var(--mut)}
 .modal{position:fixed;inset:0;background:rgba(10,15,30,.6);display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
-.modal .box{background:#fff;border-radius:12px;max-width:820px;width:100%;max-height:92vh;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:16px}
+.modal .box{background:#fff;border-radius:12px;max-width:860px;width:100%;max-height:92vh;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:16px}
 @media(max-width:700px){.modal .box{grid-template-columns:1fr}}
 .modal img{width:100%;border-radius:8px}.modal dl{margin:0;font-size:13px;display:grid;grid-template-columns:auto 1fr;gap:6px 12px}.modal dt{color:var(--mut)}.modal dd{margin:0;font-weight:600;word-break:break-word}
-.st{font-size:11px;font-weight:700;padding:2px 7px;border-radius:5px;white-space:nowrap}.st-Verified{background:#e7f6ee;color:#0f8a4b}.st-Pending{background:#fff4e0;color:#b26a00}.st-Photo{background:#eef1f8;color:#3a4566}
 .grp{font-size:12px;font-weight:700;color:#3a4566;margin:12px 0 2px}.grp:first-child{margin-top:0}
 .cov{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:14px}@media(max-width:800px){.cov{grid-template-columns:repeat(3,1fr)}}
 .cov div{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px;cursor:pointer;text-align:center}.cov div.on{border-color:var(--blue);box-shadow:0 0 0 2px #c9d3f5}
 .cov b{display:block;font-size:13px;color:var(--navy)}.cov span{font-size:22px;font-weight:800;color:var(--blue)}.cov small{display:block;font-size:11px;color:var(--mut)}
 .ed{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;font-size:12px}.ed label{color:var(--mut);display:block;margin-bottom:2px}
 .ed input,.ed select,.ed textarea{width:100%;padding:7px 8px;border:1px solid var(--line);border-radius:6px;font-size:13px;font-family:inherit}.ed .full{grid-column:1/-1}
-.abtn{border:0;border-radius:8px;padding:9px 14px;font-size:13px;font-weight:600;cursor:pointer;margin:4px 6px 0 0}.a-pri{background:var(--blue);color:#fff}.a-del{background:#fde8e9;color:#c0262d}.a-gh{background:#eef1f8;color:var(--blue)}
-.msg{font-size:12px;margin-top:8px;padding:7px 9px;border-radius:6px}.m-ok{background:#e7f6ee;color:#0f8a4b}.m-err{background:#fde8e9;color:#c0262d}
+.ed .chk{display:flex;align-items:center;gap:8px;font-size:13px;color:#1b2233}.ed .chk input{width:auto}
+.abtn{border:0;border-radius:8px;padding:8px 13px;font-size:13px;font-weight:600;cursor:pointer;margin:4px 6px 0 0}.a-pri{background:var(--blue);color:#fff}.a-del{background:#fde8e9;color:var(--err)}.a-gh{background:#eef1f8;color:var(--blue)}.a-ok{background:#e7f6ee;color:var(--ok)}
+.abtn.sm{padding:4px 9px;font-size:12px;margin:0 4px 0 0}
+.msg{font-size:12px;margin-top:8px;padding:7px 9px;border-radius:6px;white-space:pre-line}.m-ok{background:#e7f6ee;color:var(--ok)}.m-err{background:#fde8e9;color:var(--err)}.m-info{background:#eef1f8;color:var(--blue)}
 .mode{display:inline-block;font-size:10px;background:#ffd666;color:#5a4300;padding:2px 6px;border-radius:4px;margin-left:6px;vertical-align:middle}
+.note{font-size:12px;color:var(--mut);margin:0 0 10px}
+.adm{display:none}body.admin .adm{display:initial}body.admin td.adm,body.admin th.adm{display:table-cell}
+.scroll{max-height:560px;overflow:auto}
 </style>
 </head>
 <body>
 <header>
   <div><h1>Competitor Energy Label Dashboard <span id="modeTag"></span></h1><p id="updated">Loading…</p></div>
-  <div class="acts"><button id="adminBtn">🔒 Admin</button><button id="refresh">⟳ Refresh</button><button id="csv">⬇ Export CSV</button></div>
+  <div class="acts"><button id="adminBtn">🔒 Admin</button><button id="refresh">⟳ Refresh</button><button id="xlsx">⬇ Download Excel</button></div>
 </header>
 <main>
-  <div class="kpis">
-    <div class="kpi"><div class="l">Total scans</div><div class="v" id="kScans">0</div><div class="s" id="kStores"></div></div>
-    <div class="kpi"><div class="l">Models scanned</div><div class="v" id="kModels">0</div><div class="s" id="kBrands"></div></div>
-    <div class="kpi"><div class="l">Brands covered</div><div class="v" id="kVer">0/6</div><div class="s">LG · Panasonic · Condura · Carrier · Kolin · TCL</div></div>
-    <div class="kpi"><div class="l">TS reporting</div><div class="v" id="kPend">0</div><div class="s" id="kPendS"></div></div>
-  </div>
-  <div class="cov" id="cov"></div>
   <div class="filters">
-    <input id="q" placeholder="Search model, brand, store, TS, CN…">
-    <select id="fBrand"><option value="">All brands</option></select>
-    <select id="fCat"><option value="">All product types</option></select>
+    <select id="fAgency"><option value="">All agencies</option></select>
     <select id="fRegion"><option value="">All regions</option></select>
     <select id="fTs"><option value="">All TS</option></select>
+    <input id="q" placeholder="Search store, Store ID, model, brand, TS…">
   </div>
-  <div class="row">
-    <div class="card"><h2>Avg EER by brand (per product type)</h2><div id="bars"></div></div>
-    <div class="card">
-      <div class="tabs"><button data-t="models" class="on">By Model</button><button data-t="scans">All Scans</button></div>
-      <div id="table"></div>
-    </div>
+  <div class="kpis">
+    <div class="kpi"><div class="l">Stores with scan</div><div class="v" id="kCov">0%</div><div class="s" id="kCovS"></div><div class="pb"><div id="kCovB" style="width:0"></div></div></div>
+    <div class="kpi"><div class="l">Stores walang scan</div><div class="v" id="kNo">0</div><div class="s">active stores</div></div>
+    <div class="kpi"><div class="l">Total scans</div><div class="v" id="kScans">0</div><div class="s" id="kScansS"></div></div>
+    <div class="kpi"><div class="l">Models scanned</div><div class="v" id="kModels">0</div><div class="s" id="kBrands"></div></div>
+    <div class="kpi"><div class="l">TS reporting</div><div class="v" id="kTs">0</div><div class="s" id="kTsS"></div></div>
   </div>
+  <div class="tabs" id="tabs">
+    <button data-t="ach" class="on">🏆 Achievement</button>
+    <button data-t="none">⛔ Walang Scan<span class="c" id="cNone"></span></button>
+    <button data-t="scans">📋 Scans<span class="c" id="cScans"></span></button>
+    <button data-t="models">📊 By Model</button>
+    <button data-t="stores">🏬 Stores<span class="c" id="cStores"></span></button>
+  </div>
+  <div id="view"></div>
 </main>
 <div class="modal" id="modal"><div class="box" id="mbox"></div></div>
 <script>
-/* ===== CONFIG: parehong Web App URL ng form (blank = test mode, binabasa ang naka-save sa device na ito) ===== */
-const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyoOqUUMUMmvN9xKW5PUJEJZFmZ6u2lN44abCt3A4Socsbf793_D5RRDhnQxA_QELJHiw/exec";
-/* ========================================================================================================== */
-
-const TARGET_BRANDS=['LG','PANASONIC','CONDURA','CARRIER','KOLIN','TCL'];
-const $=id=>document.getElementById(id);
-let DATA=[],tab='models',sortK='rating',sortD=-1;
-if(!SCRIPT_URL) $('modeTag').innerHTML='<span class="mode">TEST MODE</span>';
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+let STORES=[],REC=[],tab='ach',sort={},adminKey='',adminName='';
+try{adminKey=localStorage.getItem('els_admin')||'';adminName=localStorage.getItem('els_admin_name')||''}catch(e){}
+if(TEST_MODE) $('modeTag').innerHTML='<span class="mode">TEST MODE</span>';
 const fmt=(n,d=2)=>n===''||n==null||isNaN(n)?'–':(+n).toFixed(d);
 const dt=s=>{const d=new Date(s);return isNaN(d)?esc(s):d.toLocaleDateString('en-PH',{month:'short',day:'numeric'})+' '+d.toLocaleTimeString('en-PH',{hour:'numeric',minute:'2-digit'})};
+const pct=(a,b)=>b?Math.round(a/b*1000)/10:0;
+const pcol=p=>p>=80?'#0f8a4b':p>=50?'#1428a0':p>=25?'#d08b00':'#c0262d';
+const prog=p=>`<div class="prog"><div class="t"><div class="f" style="width:${Math.min(100,p)}%;background:${pcol(p)}"></div></div><b>${p}%</b></div>`;
 
+/* ================= Data ================= */
 async function load(){
   try{
-    if(SCRIPT_URL){const r=await fetch(SCRIPT_URL+'?action=list&t='+Date.now());const j=await r.json();if(!j.ok)throw new Error(j.error);DATA=j.records}
-    else DATA=JSON.parse(localStorage.getItem('els_records')||'[]');
-    DATA.forEach(r=>{r.rating=parseFloat(r.rating);r.brand=String(r.brand||'').toUpperCase();r.model=String(r.model||'').toUpperCase();});
-    $('updated').textContent='Updated '+new Date().toLocaleString('en-PH')+' · '+DATA.length+' scans';
-    fillSel('fBrand','brand');fillSel('fCat','category');fillSel('fRegion','region');fillSel('fTs','ts');render();
+    const j=await apiGet('list');
+    STORES=(j.stores||[]).map(r=>({id:String(r[0]),name:r[1],region:r[2],ts:r[3],outbase:!!r[4],status:r[5]||'ACTIVE',grade:r[6]||'',promoter:r[7]||'',dealer:r[8]||'',agency:r[9]||'',note:r[10]||''}));
+    const byId={},byName={};STORES.forEach(s=>{byId[s.id]=s;byName[nk(s.name)]=s;s.scans=0;s.last=''});
+    REC=(j.records||[]).map(r=>{r.rating=parseFloat(r.rating);r.brand=String(r.brand||'').toUpperCase();r.model=String(r.model||'').toUpperCase();
+      const s=(r.storeId&&byId[String(r.storeId)])||byName[nk(r.store)]||null;r.S=s;r.sid=s?s.id:'';
+      r.R=s?s.region:String(r.region||'').toUpperCase();r.T=s?s.ts:String(r.ts||'').toUpperCase();r.A=s?s.agency:String(r.agency||'');
+      if(s){s.scans++;if(String(r.timestamp)>s.last)s.last=String(r.timestamp)}return r});
+    $('updated').textContent='Updated '+new Date().toLocaleString('en-PH')+' · '+REC.length+' scans · '+STORES.filter(s=>s.status==='ACTIVE').length+' active stores';
+    fillFilters();render();
   }catch(e){$('updated').textContent='Error loading: '+e.message}
 }
-function fillSel(id,k){const s=$(id),cur=s.value,first=s.options[0].outerHTML;const vals=[...new Set((k==='brand'?TARGET_BRANDS:[]).concat(DATA.map(r=>r[k]).filter(Boolean)))].sort();s.innerHTML=first+vals.map(v=>`<option${v===cur?' selected':''}>${esc(v)}</option>`).join('')}
-function filtered(){
-  const q=$('q').value.trim().toLowerCase(),b=$('fBrand').value,c=$('fCat').value,rg=$('fRegion').value,t=$('fTs').value;
-  return DATA.filter(r=>(!b||r.brand===b)&&(!c||r.category===c)&&(!rg||r.region===rg)&&(!t||r.ts===t)&&
-    (!q||[r.model,r.brand,r.store,r.ts,r.cn,r.area,r.region,r.status].join(' ').toLowerCase().includes(q)));
+function fillFilters(){
+  const a=$('fAgency').value,r=$('fRegion').value,t=$('fTs').value,opt=(l,v)=>l.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('');
+  const ags=[...new Set(STORES.map(s=>s.agency).concat(REC.map(x=>x.A)).filter(Boolean))].sort();
+  $('fAgency').innerHTML='<option value="">All agencies</option>'+opt(ags,a);
+  const regs=[...new Set(STORES.filter(s=>!a||s.agency===a).map(s=>s.region).concat(REC.filter(x=>!a||x.A===a).map(x=>x.R)).filter(Boolean))].sort();
+  $('fRegion').innerHTML='<option value="">All regions</option>'+opt(regs,r);
+  const tss=[...new Set(STORES.filter(s=>(!a||s.agency===a)&&(!r||s.region===r)).map(s=>s.ts).concat(REC.filter(x=>(!a||x.A===a)&&(!r||x.R===r)).map(x=>x.T)).filter(Boolean))].sort();
+  $('fTs').innerHTML='<option value="">All TS'+(r||a?' ('+tss.length+')':'')+'</option>'+opt(tss,t);
 }
-function groupModels(rows){
-  const m={};
-  rows.forEach(r=>{const k=r.brand+'|'+r.model;
-    if(!m[k]) m[k]={...r,stores:new Set(),scans:0,last:r.timestamp};
-    const g=m[k];g.stores.add(r.store);g.scans++;if(r.timestamp>g.last){g.last=r.timestamp;}
-    if(!g.photoUrl&&r.photoUrl) g.photoUrl=r.photoUrl;if(!g.productImage&&r.productImage) g.productImage=r.productImage;if(!g.qrLink&&r.qrLink) g.qrLink=r.qrLink;});
-  return Object.values(m).map(g=>({...g,storeCount:g.stores.size}));
+const F=()=>({a:$('fAgency').value,r:$('fRegion').value,t:$('fTs').value,q:$('q').value.trim().toLowerCase()});
+function fStores(all){const f=F();return STORES.filter(s=>(all||s.status==='ACTIVE')&&(!f.a||s.agency===f.a)&&(!f.r||s.region===f.r)&&(!f.t||s.ts===f.t)&&(!f.q||[s.id,s.name,s.ts,s.region,s.agency].join(' ').toLowerCase().includes(f.q)))}
+function fRec(){const f=F();return REC.filter(r=>(!f.a||r.A===f.a)&&(!f.r||r.R===f.r)&&(!f.t||r.T===f.t)&&(!f.q||[r.model,r.brand,r.store,r.sid,r.T,r.R,r.A,r.cn,r.respondentName].join(' ').toLowerCase().includes(f.q)))}
+function groupBy(list,key){const m={};list.forEach(x=>{const k=key(x);(m[k]=m[k]||[]).push(x)});return m}
+function achRows(level){ // level: 'agency' | 'region' | 'ts'
+  const st=fStores(),rec=fRec(),k=s=>level==='agency'?s.agency||'(NO AGENCY)':level==='region'?s.region:s.ts,kr=r=>level==='agency'?r.A||'(NO AGENCY)':level==='region'?r.R:r.T,out={};
+  st.forEach(s=>{const o=out[k(s)]=out[k(s)]||{name:k(s),region:s.region,agency:s.agency,stores:0,scanned:0,scans:0,ts:new Set(),tsOn:new Set(),last:''};
+    o.stores++;o.ts.add(s.ts);if(s.scans){o.scanned++;o.tsOn.add(s.ts)}});
+  rec.forEach(r=>{const key=kr(r);if(!key)return;const o=out[key]=out[key]||{name:key,region:r.R,agency:r.A,stores:0,scanned:0,scans:0,ts:new Set(),tsOn:new Set(),last:''};
+    o.scans++;if(String(r.timestamp)>o.last)o.last=String(r.timestamp)});
+  return Object.values(out).map(o=>({...o,pct:pct(o.scanned,o.stores),nTs:o.ts.size,nTsOn:o.tsOn.size,none:o.stores-o.scanned}));
 }
+
+/* ================= Render ================= */
 function render(){
-  const rows=filtered(),models=groupModels(rows);
-  const covRows=DATA,cb=$('fBrand').value;
-  $('cov').innerHTML=TARGET_BRANDS.map(b=>{const ms=new Set(covRows.filter(r=>r.brand===b).map(r=>r.model));return `<div data-b="${b}" class="${cb===b?'on':''}"><b>${b}</b><span>${ms.size}</span><small>models scanned</small></div>`}).join('');
-  $('cov').querySelectorAll('[data-b]').forEach(el=>el.onclick=()=>{$('fBrand').value=$('fBrand').value===el.dataset.b?'':el.dataset.b;render()});
-  $('kScans').textContent=rows.length;$('kStores').textContent=new Set(rows.map(r=>r.store)).size+' stores';
-  $('kModels').textContent=models.length;$('kBrands').textContent=new Set(models.map(r=>r.brand).filter(Boolean)).size+' brands';
-  $('kVer').textContent=TARGET_BRANDS.filter(b=>rows.some(r=>r.brand===b)).length+'/'+TARGET_BRANDS.length;
-  $('kPend').textContent=new Set(rows.map(r=>r.ts).filter(Boolean)).size;$('kPendS').textContent=new Set(rows.map(r=>r.region).filter(Boolean)).size+' regions';
-  // bars per product type
-  const byCat={};models.filter(m=>!isNaN(m.rating)&&m.brand).forEach(m=>{const c=m.category||'Other';(byCat[c]=byCat[c]||{});(byCat[c][m.brand]=byCat[c][m.brand]||[]).push(m.rating)});
-  let bh='';
-  Object.keys(byCat).sort().forEach(c=>{
-    const list=Object.entries(byCat[c]).map(([b,a])=>({b,avg:a.reduce((x,y)=>x+y,0)/a.length,n:a.length})).sort((x,y)=>y.avg-x.avg);
-    const mx=Math.max(...list.map(x=>x.avg),1);const lbl=(models.find(m=>(m.category||'Other')===c&&m.ratingLabel)||{}).ratingLabel||'Rating';
-    bh+=`<div class="grp">${esc(c)} <span style="font-weight:400;color:var(--mut)">· ${esc(lbl)}</span></div>`+list.map(x=>`<div class="bar${/SAMSUNG/.test(x.b)?' sam':''}"><div>${esc(x.b)} <small>(${x.n})</small></div><div class="t"><div class="f" style="width:${x.avg/mx*100}%"></div></div><div class="n">${fmt(x.avg)}</div></div>`).join('');
-  });
-  $('bars').innerHTML=bh||'<div class="empty">Wala pang data</div>';
-  const src=tab==='models'?models:rows;
-  src.sort((a,b)=>{let x=a[sortK],y=b[sortK];if(typeof x==='number'||typeof y==='number'){x=isNaN(x)?-1e9:+x;y=isNaN(y)?-1e9:+y}else{x=String(x||'');y=String(y||'')}return (x>y?1:x<y?-1:0)*sortD});
-  const cols=tab==='models'
-    ?[['img',''],['rating','Rating'],['brand','Brand'],['model','Model'],['category','Type'],['kwh','kWh/mo'],['capacity','Capacity'],['installType','Install'],['store','Store'],['last','Scanned'],['qrLink','']]
-    :[['img',''],['timestamp','Date'],['rating','Rating'],['brand','Brand'],['model','Model'],['store','Store'],['region','Region'],['ts','TS'],['qrLink','']];
-  if(!src.length){$('table').innerHTML='<div class="empty">Wala pang scan na tugma sa filter.</div>';return}
-  $('table').innerHTML='<table><thead><tr>'+cols.map(([k,l])=>`<th data-k="${k}">${l}${k===sortK?(sortD>0?' ▲':' ▼'):''}</th>`).join('')+'</tr></thead><tbody>'+
-    src.map((r,i)=>'<tr>'+cols.map(([k])=>`<td>${cell(k,r,i)}</td>`).join('')+'</tr>').join('')+'</tbody></table>';
-  $('table').querySelectorAll('th').forEach(th=>th.onclick=()=>{const k=th.dataset.k;if(!k||k==='img')return;sortD=sortK===k?-sortD:-1;sortK=k;render()});
-  $('table').querySelectorAll('[data-i]').forEach(el=>el.onclick=()=>detail(src[+el.dataset.i]));
+  const st=fStores(),rec=fRec(),scanned=st.filter(s=>s.scans).length,p=pct(scanned,st.length);
+  $('kCov').textContent=p+'%';$('kCovS').textContent=scanned+' / '+st.length+' active stores';$('kCovB').style.width=p+'%';$('kCovB').style.background=pcol(p);
+  $('kNo').textContent=st.length-scanned;
+  $('kScans').textContent=rec.length;$('kScansS').textContent=rec.filter(r=>r.respondentType==='Promoter').length+' by promoter';
+  const models=new Set(rec.map(r=>r.brand+'|'+r.model));$('kModels').textContent=models.size;$('kBrands').textContent=new Set(rec.map(r=>r.brand)).size+' brands';
+  const allTs=new Set(st.map(s=>s.ts)),onTs=new Set(st.filter(s=>s.scans).map(s=>s.ts));$('kTs').textContent=onTs.size+' / '+allTs.size;$('kTsS').textContent='TS na may store na may scan';
+  $('cNone').textContent='('+(st.length-scanned)+')';$('cScans').textContent='('+rec.length+')';$('cStores').textContent='('+fStores(true).length+')';
+  ({ach:vAch,none:vNone,scans:vScans,models:vModels,stores:vStores})[tab]();
 }
-function cell(k,r,i){
-  switch(k){
-    case 'img':{const u=r.productImage||r.photoUrl;return u?`<img class="thumb" src="${esc(u)}" data-i="${i}" loading="lazy" onerror="this.outerHTML='<button class=tag data-i=${i}>view</button>'">`:`<button class="tag" data-i="${i}">view</button>`}
-    case 'rating':return isNaN(r.rating)?'–':`<span class="eer" title="${esc(r.ratingLabel||'')}">${fmt(r.rating)}</span>`;
-    case 'model':return r.model?`<a href="#" data-i="${i}" onclick="return false"><b>${esc(r.model)}</b></a>`:`<a href="#" data-i="${i}" onclick="return false">(pending)</a>`;
-    case 'brand':return esc(r.brand||'–');
-    case 'category':return `<span class="tag">${esc(r.category||'–')}</span>`;
-    case 'kwh':return fmt(r.kwh);
-    case 'capacity':return r.capacity?fmt(r.capacity)+' '+esc(r.capacityUnit||''):'–';
-    case 'status':return `<span class="st st-${esc(r.status||'Pending')}">${esc(r.status||'Pending')}</span>`;
-    case 'last':case 'timestamp':return dt(r[k]);
-    case 'qrLink':return (r.doeUrl||r.qrLink)?`<a href="${esc(r.doeUrl||r.qrLink)}" target="_blank" rel="noopener" title="Open DOE record">DOE↗</a>`:'–';
-    default:return esc(r[k]||'–');
-  }
+/* sortable table: cols = [key,label,cellFn?,cls?] */
+function table(id,rows,cols,opt={}){
+  const s=sort[id]||opt.sort||{k:cols[0][0],d:1};sort[id]=s;
+  rows=rows.slice().sort((a,b)=>{let x=a[s.k],y=b[s.k];if(typeof x==='number'||typeof y==='number'){x=isNaN(x)?-1e9:+x;y=isNaN(y)?-1e9:+y}else{x=String(x??'');y=String(y??'')}return (x>y?1:x<y?-1:0)*s.d});
+  if(!rows.length) return '<div class="empty">'+(opt.empty||'Walang data na tugma sa filter.')+'</div>';
+  const lim=opt.limit||2000;
+  return `<div class="scroll"><table data-tid="${id}"><thead><tr>${cols.map(c=>`<th data-k="${c[0]}" class="${c[3]||''}">${c[1]}${c[0]===s.k?(s.d>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>`+
+    rows.slice(0,lim).map((r,i)=>`<tr class="${opt.click?'click':''}${opt.selected&&opt.selected(r)?' sel':''}" data-i="${i}">`+cols.map(c=>`<td class="${c[3]||''}">${c[2]?c[2](r,i):esc(r[c[0]]??'–')}</td>`).join('')+'</tr>').join('')+
+    '</tbody></table></div>'+(rows.length>lim?`<p class="note">Ipinapakita ang unang ${lim} sa ${rows.length}. Gamitin ang filter o i-download ang Excel.</p>`:'');
 }
+function wire(id,rows,onClick){
+  const el=document.querySelector(`[data-tid="${id}"]`);if(!el)return;const s=sort[id];
+  const sorted=rows.slice().sort((a,b)=>{let x=a[s.k],y=b[s.k];if(typeof x==='number'||typeof y==='number'){x=isNaN(x)?-1e9:+x;y=isNaN(y)?-1e9:+y}else{x=String(x??'');y=String(y??'')}return (x>y?1:x<y?-1:0)*s.d});
+  el.querySelectorAll('th').forEach(th=>th.onclick=()=>{const k=th.dataset.k;if(!k||k[0]==='_')return;sort[id]={k,d:s.k===k?-s.d:(typeof sorted[0]?.[k]==='number'?-1:1)};render()});
+  if(onClick) el.querySelectorAll('tbody tr').forEach(tr=>tr.onclick=e=>{if(e.target.closest('button,a'))return;onClick(sorted[+tr.dataset.i])});
+  return sorted;
+}
+
+function vAch(){
+  const ag=achRows('agency'),reg=achRows('region'),ts=achRows('ts'),f=F();
+  const cA=[['name','Agency'],['stores','Stores',null,'num'],['scanned','May scan',null,'num'],['none','Walang',null,'num'],['pct','Achievement',r=>prog(r.pct)],['scans','Scans',null,'num'],['nTsOn','TS reporting',r=>r.nTsOn+' / '+r.nTs,'num']];
+  const cR=[['name','Region'],['stores','Stores',null,'num'],['scanned','May scan',null,'num'],['none','Walang',null,'num'],['pct','Achievement',r=>prog(r.pct)],['scans','Scans',null,'num'],['nTsOn','TS reporting',r=>r.nTsOn+' / '+r.nTs,'num']];
+  const cT=[['name','TS'],['region','Region'],['agency','Agency'],['stores','Stores',null,'num'],['scanned','May scan',null,'num'],['none','Walang',null,'num'],['pct','Achievement',r=>prog(r.pct)],['scans','Scans',null,'num'],['last','Last scan',r=>r.last?dt(r.last):'–']];
+  $('view').innerHTML=`<div class="card"><h2>Per Agency <span class="note" style="margin:0">i-click para i-filter</span></h2>${table('ag',ag,cA,{click:1,sort:{k:'pct',d:-1},selected:r=>r.name===f.a})}</div>
+    <div class="two"><div class="card"><h2>Per Region${f.a?' · '+esc(f.a):''} <span class="note" style="margin:0">i-click para i-filter</span></h2>${table('reg',reg,cR,{click:1,sort:{k:'pct',d:-1},selected:r=>r.name===f.r})}</div>
+    <div class="card"><h2>Per TS${f.r?' · '+esc(f.r):''} <span class="note" style="margin:0">i-click para makita ang stores na walang scan</span></h2>${table('ts',ts,cT,{click:1,sort:{k:'pct',d:-1},selected:r=>r.name===f.t})}</div></div>`;
+  wire('ag',ag,r=>{$('fAgency').value=$('fAgency').value===r.name?'':r.name;$('fRegion').value='';$('fTs').value='';fillFilters();render()});
+  wire('reg',reg,r=>{$('fRegion').value=$('fRegion').value===r.name?'':r.name;$('fTs').value='';fillFilters();render()});
+  wire('ts',ts,r=>{$('fAgency').value='';fillFilters();$('fRegion').value=r.region;fillFilters();$('fTs').value=r.name;tab='none';setTab();render()});
+}
+function vNone(){
+  const rows=fStores().filter(s=>!s.scans);
+  const cols=[['id','Store ID'],['name','Store'],['region','Region'],['ts','TS'],['outbase','Type',s=>s.outbase?'<span class="ob">OUTBASE</span>':'Regular'],['agency','Agency'],['grade','Grade'],['promoter','Promoter'],['dealer','Dealer']];
+  $('view').innerHTML=`<div class="card"><h2>Active stores na wala pang scan · ${rows.length}<span><button class="abtn a-gh sm" id="dlNone">⬇ Excel ng listahang ito</button></span></h2>${table('none',rows,cols,{sort:{k:'ts',d:1},empty:'🎉 Lahat ng store sa filter na ito ay may scan na.'})}</div>`;
+  wire('none',rows);$('dlNone').onclick=()=>exportXlsx(['none']);
+}
+function vScans(){
+  const rows=fRec();
+  const cols=[['_img','',(r,i)=>thumb(r,i)],['timestamp','Date',r=>dt(r.timestamp)],['rating','Rating',r=>isNaN(r.rating)?'–':`<span class="eer">${fmt(r.rating)}</span>`],['brand','Brand'],['model','Model',r=>`<a href="#" onclick="return false"><b>${esc(r.model||'(blank)')}</b></a>`],
+    ['store','Store',r=>esc(r.store)+(r.S?'':' <span class="cl" title="Hindi tugma sa store list — i-edit para itama">NO MATCH</span>')],['R','Region'],['T','TS'],['A','Agency'],['respondentName','Scanned by',r=>esc(r.respondentName||r.ts||'–')+(r.respondentType==='Promoter'?' <span class="ob">PROMOTER</span>':'')],['_qr','',r=>(r.qrLink)?`<a href="${esc(r.qrLink)}" target="_blank" rel="noopener">DOE↗</a>`:'']];
+  $('view').innerHTML=`<div class="card"><h2>All scans · ${rows.length}</h2>${table('scans',rows,cols,{click:1,sort:{k:'timestamp',d:-1}})}</div>`;
+  wire('scans',rows,detail);
+}
+function thumb(r){const u=r.photoUrl;return u?`<img class="thumb" src="${esc(u)}" loading="lazy" onerror="this.outerHTML='<span class=tag>view</span>'">`:'<span class="tag">view</span>'}
+function vModels(){
+  const rows=fRec(),m={};
+  rows.forEach(r=>{const k=r.brand+'|'+r.model;if(!m[k])m[k]={...r,stores:new Set(),nScans:0,last:r.timestamp};const g=m[k];g.stores.add(r.sid||r.store);g.nScans++;if(r.timestamp>g.last)g.last=r.timestamp;if(!g.photoUrl&&r.photoUrl)g.photoUrl=r.photoUrl});
+  const models=Object.values(m).map(g=>({...g,storeCount:g.stores.size}));
+  const cb=F().q;
+  const cov=TARGET_BRANDS.map(b=>`<div data-b="${b}"><b>${b}</b><span>${models.filter(x=>x.brand===b).length}</span><small>models · ${rows.filter(x=>x.brand===b).length} scans</small></div>`).join('');
+  const byCat={};models.filter(x=>!isNaN(x.rating)&&x.brand).forEach(x=>{const c=x.category||'Other';(byCat[c]=byCat[c]||{});(byCat[c][x.brand]=byCat[c][x.brand]||[]).push(x.rating)});
+  let bh='';Object.keys(byCat).sort().forEach(c=>{const list=Object.entries(byCat[c]).map(([b,a])=>({b,avg:a.reduce((x,y)=>x+y,0)/a.length,n:a.length})).sort((x,y)=>y.avg-x.avg);const mx=Math.max(...list.map(x=>x.avg),1);
+    bh+=`<div class="grp">${esc(c)}</div>`+list.map(x=>`<div class="bar"><div>${esc(x.b)} <small>(${x.n})</small></div><div class="t"><div class="f" style="width:${x.avg/mx*100}%"></div></div><div class="n">${fmt(x.avg)}</div></div>`).join('')});
+  const cols=[['_img','',r=>thumb(r)],['rating','Rating',r=>isNaN(r.rating)?'–':`<span class="eer">${fmt(r.rating)}</span>`],['brand','Brand'],['model','Model',r=>`<b>${esc(r.model)}</b>`],['category','Type'],['kwh','kWh/mo',r=>fmt(r.kwh)],['capacity','Capacity',r=>r.capacity?fmt(r.capacity)+' '+esc(r.capacityUnit||''):'–'],['storeCount','Stores',null,'num'],['nScans','Scans',null,'num'],['last','Last scan',r=>dt(r.last)]];
+  $('view').innerHTML=`<div class="cov">${cov}</div><div class="row"><div class="card"><h2>Avg EER by brand (per product type)</h2>${bh||'<div class="empty">Wala pang data</div>'}</div><div class="card"><h2>By Model · ${models.length}</h2>${table('models',models,cols,{click:1,sort:{k:'rating',d:-1}})}</div></div>`;
+  document.querySelectorAll('.cov [data-b]').forEach(el=>el.onclick=()=>{$('q').value=$('q').value===el.dataset.b?'':el.dataset.b;render()});
+  wire('models',models,detail);
+}
+function vStores(){
+  const rows=fStores(true),un=REC.filter(r=>!r.S).length;
+  const cols=[['id','Store ID'],['name','Store'],['region','Region'],['ts','TS'],['outbase','Type',s=>s.outbase?'<span class="ob">OUTBASE</span>':'Regular'],['status','Status',s=>s.status==='ACTIVE'?'<span class="ac">ACTIVE</span>':'<span class="cl" title="'+esc(s.note)+'">CLOSED</span>'],
+    ['agency','Agency'],['scans','Scans',null,'num'],['grade','Grade'],['note','Note'],['_a','',s=>`<span class="adm"><button class="abtn a-gh sm" data-ed="${esc(s.id)}">✏️</button>${s.status==='ACTIVE'?`<button class="abtn a-del sm" data-cl="${esc(s.id)}">Close</button>`:`<button class="abtn a-ok sm" data-op="${esc(s.id)}">Reopen</button>`}</span>`,'adm']];
+  $('view').innerHTML=`<div class="card"><h2>Store list · ${rows.length}<span class="adm"><button class="abtn a-pri sm" id="addSt">+ Add store</button><button class="abtn a-gh sm" id="impSt">⬆ Import ALL STORE.xlsx</button><input type="file" id="impFile" accept=".xlsx,.xls,.csv" hidden></span></h2>
+    <p class="note">Galing sa ALL STORE.xlsx. Ang <b>CLOSED</b> na store ay wala na sa form at hindi na binibilang sa achievement (hindi nabubura ang mga scan nito). Ang <b>Outbase</b> store lang ang puwedeng i-scan ng Promoter.${un?` · <b style="color:var(--err)">${un} scan na hindi tugma sa store</b> (lumang scan) — buksan sa Scans tab at i-edit ang Store.`:''}${adminKey?'':' · Mag-login bilang Admin para mag-edit.'}</p><div id="smsg"></div>
+    ${table('stores',rows,cols,{sort:{k:'region',d:1},empty:'Wala pang store. Admin → Import ALL STORE.xlsx.'})}</div>`;
+  wire('stores',rows);
+  if(!adminKey) return;
+  $('addSt').onclick=()=>storeForm(null);$('impSt').onclick=()=>$('impFile').click();$('impFile').onchange=e=>importFile(e.target.files[0]);
+  document.querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>storeForm(STORES.find(s=>s.id===b.dataset.ed)));
+  document.querySelectorAll('[data-cl]').forEach(b=>b.onclick=()=>closeStore(STORES.find(s=>s.id===b.dataset.cl)));
+  document.querySelectorAll('[data-op]').forEach(b=>b.onclick=async()=>{const j=await apiPost({action:'setStoreStatus',key:adminKey,by:adminName,id:b.dataset.op,status:'ACTIVE'});if(!j.ok)return authFail(j,'smsg');load()});
+}
+
+/* ================= Detail / edit scan ================= */
 function detail(r){
   $('mbox').style.gridTemplateColumns='';
-  let det=[];try{det=typeof r.details==='string'&&r.details?JSON.parse(r.details):(r.details||[])}catch(e){}
-  if(!det.length) det=[['Rating',fmt(r.rating)],['Brand',r.brand],['Model',r.model],['Product Type',r.category],['Monthly kWh',r.kwh],['Capacity',r.capacity?r.capacity+' '+(r.capacityUnit||''):''],['Power Input',r.power],['CN',r.cn]];
-  if(!r.details) det=[['Rating',fmt(r.rating)],['Brand',r.brand],['Model',r.model],['Product Type',r.category],['Monthly kWh',r.kwh],['Capacity',r.capacity?r.capacity+' '+(r.capacityUnit||''):''],['Power Input',r.power?r.power+' W':''],['Refrigerant',r.refrigerant],['Installation',r.installType],['Issuance Year',r.year],['CN',r.cn]];
-  const extra=[['Store',r.store],['Region / Area',[r.region,r.area].filter(Boolean).join(' / ')],['TS',r.ts],['Scanned',dt(r.timestamp||r.last)],['Remarks',r.remarks]];
-  const pics=[r.productImage,r.photoUrl?String(r.photoUrl).replace(/sz=w\d+/,'sz=w1200'):''].filter(Boolean);
-  $('mbox').innerHTML=`<div>${pics.length?pics.map(u=>`<img src="${esc(u)}" style="margin-bottom:8px">`).join(''):'<div class="empty">No image</div>'}
-    <div style="text-align:center;margin-top:6px"><span class="eer" style="font-size:28px">${fmt(r.rating)}</span><div style="font-size:12px;color:var(--mut);margin-top:4px">${esc(r.ratingLabel||'Rating')}</div></div></div>
-    <div><dl>${det.concat(extra).filter(x=>x[1]!==''&&x[1]!=null).map(([a,b])=>`<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl>
-    ${(r.doeUrl||r.qrLink)?`<p><a href="${esc(r.doeUrl||r.qrLink)}" target="_blank" rel="noopener">Open DOE link (QR) ↗</a></p>`:''}<p>${adminKey?`<button class="abtn a-pri" onclick="editEntry('${esc(r.id)}')">✏️ Edit</button><button class="abtn a-del" onclick="delEntry('${esc(r.id)}')">🗑 Delete</button>`:''}<button class="abtn a-gh" onclick="$('modal').style.display='none'">Close</button></p><div id="emsg"></div></div>`;
-  $('modal').style.display='flex';
+  const det=[['Rating',fmt(r.rating)+(r.ratingLabel?' ('+r.ratingLabel+')':'')],['Brand',r.brand],['Model',r.model],['Product Type',r.category],['Monthly kWh',r.kwh],['Capacity',r.capacity?r.capacity+' '+(r.capacityUnit||''):''],['Power Input',r.power?r.power+' W':''],['Refrigerant',r.refrigerant],['Installation',r.installType],['Issuance Year',r.year],['CN',r.cn],
+    ['Store',(r.store||'')+(r.sid?' (ID '+r.sid+')':' — hindi tugma sa store list')],['Region',r.R],['TS',r.T],['Agency',r.A],['Scanned by',(r.respondentName||r.ts||'')+(r.respondentType?' · '+r.respondentType:'')],['Scanned',dt(r.timestamp)],['Remarks',r.remarks]];
+  const pic=r.photoUrl?String(r.photoUrl).replace(/sz=w\d+/,'sz=w1200'):'';
+  $('mbox').innerHTML=`<div>${pic?`<img src="${esc(pic)}">`:'<div class="empty">No image</div>'}</div>
+    <div><dl>${det.filter(x=>x[1]!==''&&x[1]!=null&&x[1]!=='–').map(([a,b])=>`<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl>
+    ${r.qrLink?`<p><a href="${esc(r.qrLink)}" target="_blank" rel="noopener">Open DOE link (QR) ↗</a></p>`:''}<p>${adminKey&&r.id?`<button class="abtn a-pri" id="dEdit">✏️ Edit</button><button class="abtn a-del" id="dDel">🗑 Delete</button>`:''}<button class="abtn a-gh" id="dClose">Close</button></p><div id="emsg"></div></div>`;
+  $('modal').style.display='flex';$('dClose').onclick=closeModal;
+  if(adminKey&&r.id){$('dEdit').onclick=()=>editEntry(r);$('dDel').onclick=()=>delEntry(r)}
 }
-/* ---------- Admin: Edit / Delete ---------- */
-const TARGETS=['LG','PANASONIC','CONDURA','CARRIER','KOLIN','TCL'];
-const EDIT_FIELDS=[['rating','EER / Rating','num'],['brand','Brand','brand'],['model','Model'],['category','Product Type'],['kwh','Monthly kWh','num'],['capacity','Capacity','num'],['capacityUnit','Capacity unit'],['power','Power Input (W)','num'],['year','Issuance Year'],['cn','CN'],['refrigerant','Refrigerant'],['installType','Installation Type'],['ts','TS Name'],['region','Region'],['area','Area / City'],['store','Store'],['remarks','Remarks','full']];
-let adminKey='';try{adminKey=localStorage.getItem('els_admin')||''}catch(e){}
-function setAdminBtn(){$('adminBtn').textContent=adminKey?'🔓 Admin (logout)':'🔒 Admin'}
-setAdminBtn();
-$('adminBtn').onclick=()=>{
-  if(adminKey){adminKey='';try{localStorage.removeItem('els_admin')}catch(e){}setAdminBtn();return}
-  $('mbox').innerHTML=`<div class="full" style="grid-column:1/-1"><h3 style="margin:0 0 8px">Admin login</h3><p style="font-size:13px;color:var(--mut);margin:0 0 10px">Ilagay ang admin key para makapag-edit at delete ng entries.</p>
-    <input id="akey" type="password" placeholder="Admin key" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;font-size:14px">
-    <p><button class="abtn a-pri" id="aok">Login</button><button class="abtn a-gh" onclick="$('modal').style.display='none'">Cancel</button></p><div id="emsg"></div></div>`;
-  $('mbox').style.gridTemplateColumns='1fr';$('modal').style.display='flex';$('akey').focus();
-  const go=async()=>{const k=$('akey').value.trim();if(!k)return;
-    const j=await api({action:'auth',key:k});
-    if(j.ok){adminKey=k;try{localStorage.setItem('els_admin',k)}catch(e){}setAdminBtn();$('modal').style.display='none';$('mbox').style.gridTemplateColumns=''}
-    else msg(j.error||'Mali ang admin key','err')};
-  $('aok').onclick=go;$('akey').onkeydown=e=>{if(e.key==='Enter')go()};
-};
-function msg(t,c){const m=$('emsg');if(m)m.innerHTML=`<div class="msg m-${c}">${esc(t)}</div>`}
-async function api(body){
-  if(!SCRIPT_URL) return localApi(body);
-  try{const r=await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});return await r.json()}
-  catch(e){return {ok:false,error:'Walang connection: '+e.message}}
-}
-function localApi(b){ // TEST MODE: sa device lang
-  if(b.action==='auth') return {ok:true};
-  const list=JSON.parse(localStorage.getItem('els_records')||'[]'),i=list.findIndex(r=>r.id===b.id);if(i<0)return{ok:false,error:'Hindi makita ang entry'};
-  if(b.action==='delete'){list.splice(i,1)}else{Object.assign(list[i],b.fields)}
-  localStorage.setItem('els_records',JSON.stringify(list));return {ok:true}
-}
-function editEntry(id){
-  const r=DATA.find(x=>x.id===id);if(!r)return;
+function closeModal(){$('modal').style.display='none';$('mbox').style.gridTemplateColumns=''}
+const EDIT_FIELDS=[['rating','EER / Rating','num'],['brand','Brand','brand'],['model','Model'],['category','Product Type'],['kwh','Monthly kWh','num'],['capacity','Capacity','num'],['capacityUnit','Capacity unit'],['power','Power Input (W)','num'],['year','Issuance Year'],['cn','CN'],['refrigerant','Refrigerant'],['installType','Installation Type'],['respondentType','Scanned by (type)','rtype'],['respondentName','Scanned by (name)'],['remarks','Remarks','full']];
+function editEntry(r){
   const fld=([k,l,t])=>{const v=r[k]==null||(typeof r[k]==='number'&&isNaN(r[k]))?'':r[k];
-    if(t==='brand') return `<div><label>${l}</label><select id="e_${k}">${[...new Set([...TARGETS,v].filter(Boolean))].map(b=>`<option${b===v?' selected':''}>${esc(b)}</option>`).join('')}</select></div>`;
+    if(t==='brand') return `<div><label>${l}</label><select id="e_${k}">${[...new Set([...TARGET_BRANDS,v].filter(Boolean))].map(b=>`<option${b===v?' selected':''}>${esc(b)}</option>`).join('')}</select></div>`;
+    if(t==='rtype') return `<div><label>${l}</label><select id="e_${k}">${['TS','Promoter'].map(b=>`<option${b===(v||'TS')?' selected':''}>${b}</option>`).join('')}</select></div>`;
     if(t==='full') return `<div class="full"><label>${l}</label><textarea id="e_${k}" rows="2">${esc(v)}</textarea></div>`;
     return `<div><label>${l}</label><input id="e_${k}" value="${esc(v)}"${t==='num'?' inputmode="decimal"':''}></div>`};
   const pic=r.photoUrl?String(r.photoUrl).replace(/sz=w\d+/,'sz=w1200'):'';
+  const opts=STORES.filter(s=>s.status==='ACTIVE'||s.id===r.sid).map(s=>`<option value="${esc(s.id+' · '+s.name)}">`).join('');
   $('mbox').innerHTML=`<div>${pic?`<img src="${esc(pic)}">`:'<div class="empty">No image</div>'}<p style="font-size:12px;color:var(--mut)">Ikumpara sa picture ang mga numero.</p></div>
-    <div><h3 style="margin:0 0 10px">Edit entry</h3><div class="ed">${EDIT_FIELDS.map(fld).join('')}</div>
+    <div><h3 style="margin:0 0 10px">Edit entry</h3><div class="ed"><div class="full"><label>Store (i-type ang ID o pangalan) — Region at TS ay susunod sa store</label><input id="e_store" list="stList" value="${esc(r.sid?r.sid+' · '+r.S.name:'')}" placeholder="${esc(r.store||'')}"><datalist id="stList">${opts}</datalist></div>${EDIT_FIELDS.map(fld).join('')}</div>
     <p><button class="abtn a-pri" id="esave">💾 Save</button><button class="abtn a-gh" id="ecancel">Cancel</button></p><div id="emsg"></div></div>`;
   $('ecancel').onclick=()=>detail(r);
   $('esave').onclick=async()=>{
-    const f={};EDIT_FIELDS.forEach(([k,,t])=>{let v=$('e_'+k).value.trim();if(t==='num'&&v!==''){v=parseFloat(v.replace(/,/g,''));if(isNaN(v)){v=''}}f[k]=v});
+    const f={};EDIT_FIELDS.forEach(([k,,t])=>{let v=$('e_'+k).value.trim();if(t==='num'&&v!==''){v=parseFloat(v.replace(/,/g,''));if(isNaN(v))v=''}f[k]=v});
     f.model=String(f.model).toUpperCase();f.cn=String(f.cn).toUpperCase();
-    if(!f.model){msg('Hindi puwedeng blangko ang model','err');return}
-    if(f.rating===''){msg('Hindi puwedeng blangko ang EER','err');return}
+    const sv=$('e_store').value.trim(),sid=sv.split(' · ')[0].trim();
+    if(sv){if(!STORES.some(s=>s.id===sid))return msg('Piliin ang store mula sa listahan.','err');if(sid!==r.sid)f.storeId=sid}
+    if(!f.model) return msg('Hindi puwedeng blangko ang model','err');
+    if(f.rating==='') return msg('Hindi puwedeng blangko ang EER','err');
+    if(String(f.year)!==REQUIRED_YEAR&&!confirm('Ang Issuance Year ay hindi '+REQUIRED_YEAR+'. Ituloy pa rin?')) return;
     $('esave').disabled=true;$('esave').textContent='Saving…';
-    const j=await api({action:'update',key:adminKey,id,fields:f});
+    const j=await apiPost({action:'update',key:adminKey,by:adminName,id:r.id,fields:f});
     $('esave').disabled=false;$('esave').textContent='💾 Save';
-    if(!j.ok){if(j.code==='auth'){adminKey='';try{localStorage.removeItem('els_admin')}catch(e){}setAdminBtn()}msg(j.error||'Hindi na-save','err');return}
-    await load();const nr=DATA.find(x=>x.id===id);if(nr){detail(nr);msg('✅ Na-save','ok')}else $('modal').style.display='none';
+    if(!j.ok) return authFail(j,'emsg');
+    await load();const nr=REC.find(x=>x.id===r.id);if(nr){detail(nr);msg('✅ Na-save','ok')}else closeModal();
   };
 }
-async function delEntry(id){
-  const r=DATA.find(x=>x.id===id);if(!r)return;
-  $('emsg').innerHTML=`<div class="msg m-err">Buburahin ang <b>${esc(r.brand+' '+r.model)}</b> (${esc(r.store||'')}). Mapupunta ito sa tab na "Deleted Entries" sa Sheet at sa Trash ang picture.<br><button class="abtn a-del" id="dyes">Oo, burahin</button><button class="abtn a-gh" onclick="$('emsg').innerHTML=''">Huwag</button></div>`;
+function delEntry(r){
+  $('emsg').innerHTML=`<div class="msg m-err">Buburahin ang <b>${esc(r.brand+' '+r.model)}</b> (${esc(r.store||'')}). Mapupunta ito sa tab na "Deleted Entries" sa Sheet at sa Trash ang picture.<br><button class="abtn a-del" id="dyes">Oo, burahin</button><button class="abtn a-gh" id="dno">Huwag</button></div>`;
+  $('dno').onclick=()=>$('emsg').innerHTML='';
   $('dyes').onclick=async()=>{$('dyes').disabled=true;$('dyes').textContent='Deleting…';
-    const j=await api({action:'delete',key:adminKey,id});
-    if(!j.ok){msg(j.error||'Hindi nabura','err');return}
-    $('modal').style.display='none';await load()};
+    const j=await apiPost({action:'delete',key:adminKey,by:adminName,id:r.id});if(!j.ok)return authFail(j,'emsg');closeModal();await load()};
 }
-$('modal').onclick=e=>{if(e.target.id==='modal')$('modal').style.display='none'};
-document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('on'));b.classList.add('on');tab=b.dataset.t;sortK=tab==='models'?'rating':'timestamp';sortD=-1;render()});
-['q','fBrand','fCat','fRegion','fTs'].forEach(id=>$(id).addEventListener('input',render));
-$('refresh').onclick=load;
-$('csv').onclick=()=>{
-  const keys=['timestamp','ts','region','area','store','category','brand','model','ratingLabel','rating','kwh','capacity','capacityUnit','power','refrigerant','installType','year','cn','qrLink','remarks','photoUrl'];
-  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
-  const csv=[keys.join(',')].concat(filtered().map(r=>keys.map(k=>q(r[k])).join(','))).join('\n');
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv'}));a.download='Competitor_Energy_Labels.csv';a.click();
+function msg(t,c,id){const m=$(id||'emsg');if(m)m.innerHTML=`<div class="msg m-${c}">${esc(t)}</div>`}
+function authFail(j,id){if(j.code==='auth'){adminKey='';try{localStorage.removeItem('els_admin')}catch(e){}setAdmin()}msg(j.error||'Hindi na-save','err',id)}
+
+/* ================= Admin: stores ================= */
+function storeForm(s){
+  const regs=[...new Set(STORES.map(x=>x.region))].sort(),tss=[...new Set(STORES.map(x=>x.ts))].sort();
+  $('mbox').style.gridTemplateColumns='1fr';
+  $('mbox').innerHTML=`<div><h3 style="margin:0 0 10px">${s?'Edit store':'Add store'}</h3><div class="ed">
+    <div><label>Store ID${s?'':' (blank = auto)'}</label><input id="s_id" value="${esc(s?s.id:'')}"${s?' disabled':''}></div>
+    <div class="full"><label>Store Name *</label><input id="s_name" value="${esc(s?s.name:'')}"></div>
+    <div><label>Region *</label><input id="s_region" list="rgList" value="${esc(s?s.region:F().r)}"><datalist id="rgList">${regs.map(v=>`<option>${esc(v)}</option>`).join('')}</datalist></div>
+    <div><label>TS *</label><input id="s_ts" list="tsList" value="${esc(s?s.ts:F().t)}"><datalist id="tsList">${tss.map(v=>`<option>${esc(v)}</option>`).join('')}</datalist></div>
+    <div><label>Agency *</label><input id="s_ag" list="agList" value="${esc(s?s.agency:F().a)}"><datalist id="agList">${[...new Set(STORES.map(x=>x.agency).filter(Boolean))].sort().map(v=>`<option>${esc(v)}</option>`).join('')}</datalist></div>
+    <div class="full chk"><input type="checkbox" id="s_ob"${s&&s.outbase?' checked':''}><label for="s_ob" style="margin:0;color:inherit">Outbase store — puwedeng ang Promoter ang mag-scan</label></div>
+    <div class="full"><label>Note</label><input id="s_note" value="${esc(s?s.note:'')}"></div></div>
+    <p><button class="abtn a-pri" id="ssave">💾 Save</button><button class="abtn a-gh" id="scancel">Cancel</button></p><div id="emsg"></div>
+    ${s?'<p class="note">Ang lumang scan ay hindi binabago (naka-save ang Region / TS sa oras ng scan). Ang achievement ay susunod sa bagong TS / Region.</p>':''}</div>`;
+  $('modal').style.display='flex';$('scancel').onclick=closeModal;
+  // kapag kilalang TS, kusang ilalagay ang Agency niya
+  $('s_ts').onchange=()=>{const x=STORES.find(z=>z.ts===$('s_ts').value.trim().toUpperCase()&&z.agency);if(x)$('s_ag').value=x.agency};
+  $('ssave').onclick=async()=>{
+    const store={id:$('s_id').value.trim(),name:$('s_name').value.trim(),region:$('s_region').value.trim(),ts:$('s_ts').value.trim(),agency:$('s_ag').value.trim(),outbase:$('s_ob').checked,note:$('s_note').value.trim()};
+    if(!store.name||!store.region||!store.ts||!store.agency) return msg('Kailangan ang Store Name, Region, TS at Agency.','err');
+    if(store.ts&&!tss.includes(store.ts.toUpperCase())&&!confirm('Bagong TS: '+store.ts.toUpperCase()+'. Ituloy?')) return;
+    $('ssave').disabled=true;const j=await apiPost({action:'saveStore',key:adminKey,by:adminName,mode:s?'edit':'add',store});$('ssave').disabled=false;
+    if(!j.ok) return authFail(j,'emsg');closeModal();await load();msg(s?'✅ Na-save ang store.':'✅ Naidagdag: '+store.name.toUpperCase(),'ok','smsg');
+  };
+}
+function closeStore(s){
+  $('mbox').style.gridTemplateColumns='1fr';
+  $('mbox').innerHTML=`<div><h3 style="margin:0 0 6px">Close store</h3><p style="font-size:13px"><b>${esc(s.name)}</b> (ID ${esc(s.id)}) · ${esc(s.ts)}<br>Mawawala na ito sa form at sa bilang ng achievement. Ang ${s.scans} scan nito ay mananatili. Puwedeng i-Reopen anumang oras.</p>
+    <div class="ed"><div class="full"><label>Dahilan *</label><input id="c_reason" placeholder="hal. Store closed / lumipat"></div></div>
+    <p><button class="abtn a-del" id="cyes">Close store</button><button class="abtn a-gh" id="cno">Cancel</button></p><div id="emsg"></div></div>`;
+  $('modal').style.display='flex';$('cno').onclick=closeModal;$('c_reason').focus();
+  $('cyes').onclick=async()=>{const reason=$('c_reason').value.trim();if(!reason)return msg('Ilagay ang dahilan.','err');
+    const j=await apiPost({action:'setStoreStatus',key:adminKey,by:adminName,id:s.id,status:'CLOSED',reason});if(!j.ok)return authFail(j,'emsg');closeModal();load()};
+}
+let XLSXp=null;
+function needXlsx(){return XLSXp=XLSXp||new Promise((ok,no)=>{if(window.XLSX)return ok(XLSX);const s=document.createElement('script');s.src='https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';s.onload=()=>ok(XLSX);s.onerror=()=>{XLSXp=null;no(new Error('Hindi ma-load ang Excel library (internet?)'))};document.head.appendChild(s)})}
+async function importFile(file){
+  if(!file)return;$('impFile').value='';msg('Binabasa ang '+file.name+'…','info','smsg');
+  try{
+    const X=await needXlsx(),wb=X.read(await file.arrayBuffer()),ws=wb.Sheets[wb.SheetNames[0]],a=X.utils.sheet_to_json(ws,{header:1,raw:false,defval:''});
+    const hi=a.findIndex(r=>r.some(c=>/^store\s*id$/i.test(String(c).trim()))&&r.some(c=>/^store\s*name$/i.test(String(c).trim())));
+    if(hi<0) throw new Error('Walang "Store ID" at "Store Name" na header sa unang sheet.');
+    const h=a[hi].map(c=>String(c).trim().toLowerCase()),col=(...n)=>h.findIndex(x=>n.includes(x));
+    const c={id:col('store id'),name:col('store name'),reg:col('area','region'),ts:col('ts','trade supervisor'),gr:col('grade'),pr:col('promoter'),de:col('dealer'),ag:col('agency')};
+    if(c.reg<0||c.ts<0) throw new Error('Kailangan ang column na "Area" (o Region) at "TS".');
+    const g=(r,i)=>i<0?'':String(r[i]??'').trim();
+    const rows=a.slice(hi+1).filter(r=>g(r,c.id)||g(r,c.name)).map(r=>[g(r,c.id),g(r,c.name),g(r,c.reg),g(r,c.ts),g(r,c.gr),g(r,c.pr),g(r,c.de),g(r,c.ag)]);
+    if(!confirm(`I-import ang ${rows.length} store mula sa ${file.name}?\n\nBago → idadagdag. Meron na → ia-update ang pangalan / Area / TS. Hindi gagalawin ang Outbase, CLOSED at mga scan.`)) return msg('Hindi itinuloy.','info','smsg');
+    msg('Ina-upload ang '+rows.length+' store…','info','smsg');
+    const j=await apiPost({action:'importStores',key:adminKey,by:adminName,rows,file:file.name});
+    if(!j.ok) return authFail(j,'smsg');
+    await load();msg(`✅ Import tapos: ${j.added} bago, ${j.updated} na-update.`+(j.missing&&j.missing.length?`\n⚠️ ${j.missing.length} active store ang wala sa file (hindi ginalaw) — i-Close kung sarado na: ${j.missing.slice(0,15).join(', ')}${j.missing.length>15?' …':''}`:''),'ok','smsg');
+  }catch(e){msg('❌ '+e.message,'err','smsg')}
+}
+
+/* ================= Excel download (sumusunod sa filter) ================= */
+async function exportXlsx(only){
+  let X;try{X=await needXlsx()}catch(e){return alert(e.message)}
+  const wb=X.utils.book_new(),f=F(),add=(name,rows)=>{const ws=X.utils.aoa_to_sheet(rows);ws['!cols']=rows[0].map((h,i)=>({wch:Math.min(45,Math.max(8,...rows.slice(0,300).map(r=>String(r[i]??'').length)))}));X.utils.book_append_sheet(wb,ws,name)};
+  const st=fStores(),none=st.filter(s=>!s.scans);
+  const noneRows=[['Store ID','Store Name','Region','TS','Type','Grade','Promoter','Dealer','Agency']].concat(none.map(s=>[s.id,s.name,s.region,s.ts,s.outbase?'Outbase':'Regular',s.grade,s.promoter,s.dealer,s.agency]));
+  if(!only){
+    const ts=l=>l==='ts',ach=l=>[[l==='agency'?'Agency':l==='region'?'Region':'TS'].concat(ts(l)?['Region','Agency']:[],['Active Stores','Stores with Scan','Stores without Scan','Achievement %','Total Scans'],ts(l)?['Last Scan']:['TS reporting','TS total'])].concat(achRows(l).sort((a,b)=>b.pct-a.pct).map(o=>[o.name].concat(ts(l)?[o.region,o.agency]:[],[o.stores,o.scanned,o.none,o.pct,o.scans],ts(l)?[o.last?new Date(o.last).toLocaleString('en-PH'):'']:[o.nTsOn,o.nTs])));
+    add('Agency Summary',ach('agency'));add('Region Summary',ach('region'));add('TS Summary',ach('ts'));
+  }
+  add('Stores Without Scan',noneRows);
+  if(!only){
+    add('Store Coverage',[['Store ID','Store Name','Region','TS','Agency','Type','Status','Scans','Last Scan','Note']].concat(fStores(true).map(s=>[s.id,s.name,s.region,s.ts,s.agency,s.outbase?'Outbase':'Regular',s.status,s.scans,s.last?new Date(s.last).toLocaleString('en-PH'):'',s.note])));
+    const keys=[['timestamp','Date'],['A','Agency'],['R','Region'],['T','TS'],['sid','Store ID'],['store','Store'],['respondentType','Scanned By Type'],['respondentName','Scanned By'],['brand','Brand'],['model','Model'],['category','Product Type'],['ratingLabel','Rating Label'],['rating','Rating'],['kwh','Monthly kWh'],['capacity','Capacity'],['capacityUnit','Capacity Unit'],['power','Power Input (W)'],['refrigerant','Refrigerant'],['installType','Installation Type'],['year','Issuance Year'],['cn','CN'],['qrLink','DOE QR Link'],['remarks','Remarks'],['photoUrl','Photo'],['id','Scan ID']];
+    add('Scans',[keys.map(k=>k[1])].concat(fRec().map(r=>keys.map(([k])=>k==='timestamp'?new Date(r[k]).toLocaleString('en-PH'):(k==='rating'&&isNaN(r[k]))?'':r[k]??''))));
+  }
+  const tag=[f.a,f.r,f.t].filter(Boolean).join('_').replace(/[^\w]+/g,'-');
+  X.writeFile(wb,'Competitor_DOE_Scan'+(only?'_No-Scan':'')+(tag?'_'+tag:'')+'_'+new Date().toISOString().slice(0,10)+'.xlsx');
+}
+
+/* ================= Admin login / UI wiring ================= */
+function setAdmin(){$('adminBtn').textContent=adminKey?'🔓 Admin'+(adminName?' · '+adminName:'')+' (logout)':'🔒 Admin';document.body.classList.toggle('admin',!!adminKey);if(STORES.length)render()}
+$('adminBtn').onclick=()=>{
+  if(adminKey){adminKey='';try{localStorage.removeItem('els_admin')}catch(e){}setAdmin();return}
+  $('mbox').style.gridTemplateColumns='1fr';
+  $('mbox').innerHTML=`<div><h3 style="margin:0 0 8px">Admin login</h3><p style="font-size:13px;color:var(--mut);margin:0 0 10px">Para makapag-edit / delete ng scan at makapag-add / close / import ng store.</p>
+    <div class="ed"><div class="full"><label>Pangalan mo (para sa Audit Log)</label><input id="aname" value="${esc(adminName)}"></div><div class="full"><label>Admin key</label><input id="akey" type="password"></div></div>
+    <p><button class="abtn a-pri" id="aok">Login</button><button class="abtn a-gh" id="ano">Cancel</button></p><div id="emsg"></div></div>`;
+  $('modal').style.display='flex';$('akey').focus();$('ano').onclick=closeModal;
+  const go=async()=>{const k=$('akey').value.trim(),n=$('aname').value.trim();if(!k)return;if(!n)return msg('Ilagay ang pangalan mo.','err');
+    const j=await apiPost({action:'auth',key:k});
+    if(j.ok){adminKey=k;adminName=n;try{localStorage.setItem('els_admin',k);localStorage.setItem('els_admin_name',n)}catch(e){}closeModal();setAdmin()}
+    else msg(j.error||'Mali ang admin key','err')};
+  $('aok').onclick=go;$('akey').onkeydown=e=>{if(e.key==='Enter')go()};
 };
-load();setInterval(load,60000);
+function setTab(){document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x.dataset.t===tab))}
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;setTab();render()});
+$('modal').onclick=e=>{if(e.target.id==='modal')closeModal()};
+$('fAgency').onchange=()=>{$('fRegion').value='';$('fTs').value='';fillFilters();render()};
+$('fRegion').onchange=()=>{$('fTs').value='';fillFilters();render()};$('fTs').onchange=render;$('q').oninput=render;
+$('refresh').onclick=load;$('xlsx').onclick=()=>exportXlsx();
+setAdmin();load();setInterval(()=>{if($('modal').style.display!=='flex')load()},120000);
 </script>
 </body>
 </html>

@@ -6,6 +6,7 @@
 <title>Competitor Energy Label Scan</title>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script src="config.js"></script>
 <style>
 :root{--navy:#0b1f4b;--blue:#1428a0;--bg:#f3f5f9;--line:#dde2ec;--ok:#0f8a4b;--warn:#b26a00;--err:#c0262d;--mut:#6b7385}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:#1b2233}
@@ -13,11 +14,14 @@ header{background:var(--navy);color:#fff;padding:16px 18px}header h1{margin:0;fo
 main{max-width:560px;margin:0 auto;padding:14px}
 .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
 .card h2{font-size:13px;margin:0 0 10px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+.card h2 .n{display:inline-block;width:20px;height:20px;border-radius:50%;background:var(--blue);color:#fff;text-align:center;line-height:20px;font-size:11px;margin-right:6px}
 label{display:block;font-size:12px;color:var(--mut);margin:8px 0 3px}
 input,textarea,select{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;font-size:15px;background:#fff;font-family:inherit;color:inherit}
+select:disabled{background:#f3f5f9;color:#9aa1b2}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:15px;border:0;border-radius:10px;font-size:16px;font-weight:600;cursor:pointer}
 .primary{background:var(--blue);color:#fff}.btn:disabled{opacity:.5}
+.ghost{background:#eef1f8;color:var(--blue);padding:9px 12px;font-size:13px;border:0;border-radius:8px;font-weight:600;cursor:pointer}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}.chips span{font-size:12px;font-weight:700;background:#eef1f8;color:var(--blue);padding:4px 9px;border-radius:14px}
 .tip{font-size:12px;color:var(--mut);text-align:center;margin:8px 0 0}
 #preview{display:none;max-width:100%;max-height:220px;border-radius:8px;margin:10px auto 0}
@@ -25,6 +29,7 @@ input,textarea,select{width:100%;padding:10px;border:1px solid var(--line);borde
 .s-ok{background:#e7f6ee;color:var(--ok)}.s-warn{background:#fff4e0;color:var(--warn)}.s-err{background:#fde8e9;color:var(--err)}.s-info{background:#eef1f8;color:var(--blue)}
 .block{display:none;background:#fde8e9;border:1px solid #f4b8bb;color:#8e1b21;border-radius:10px;padding:14px;margin-top:12px;text-align:center}
 .block b{display:block;font-size:17px;margin-bottom:4px}.block small{color:#6b2a2e;font-size:12px;line-height:1.5}
+.block .ghost{margin-top:10px;background:#fff;color:#8e1b21;border:1px solid #f4b8bb}
 .hero{display:flex;gap:10px;align-items:center;background:#f8f9fd;border-radius:10px;padding:10px;margin-bottom:4px}
 .hero input{font-size:28px;font-weight:800;text-align:center;color:var(--blue);padding:6px;max-width:120px}
 .hero span{font-size:12px;color:var(--mut)}
@@ -33,24 +38,50 @@ input,textarea,select{width:100%;padding:10px;border:1px solid var(--line);borde
 .foot{font-size:11px;color:var(--mut);text-align:center;margin:14px 0 30px}
 .mode{display:inline-block;font-size:10px;background:#ffd666;color:#5a4300;padding:2px 6px;border-radius:4px;margin-left:6px;vertical-align:middle}
 .spin{width:16px;height:16px;border:2px solid #c9d3f5;border-top-color:var(--blue);border-radius:50%;display:inline-block;animation:sp 1s linear infinite;vertical-align:-3px;margin-right:6px}@keyframes sp{to{transform:rotate(360deg)}}
+.slist{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:8px}
+.slist button{display:block;width:100%;text-align:left;background:#fff;border:0;border-bottom:1px solid var(--line);padding:10px;font-size:14px;cursor:pointer;font-family:inherit;color:inherit}
+.slist button:last-child{border-bottom:0}.slist button:active{background:#eef1f8}
+.slist small{display:block;color:var(--mut);font-size:11px;margin-top:2px}
+.slist .none{padding:12px;color:var(--mut);font-size:13px;text-align:center}
+.ob{display:inline-block;font-size:10px;font-weight:700;background:#fff4e0;color:#b26a00;padding:1px 6px;border-radius:4px;margin-left:4px;vertical-align:1px}
+.cnt{display:inline-block;font-size:10px;font-weight:700;background:#e7f6ee;color:var(--ok);padding:1px 6px;border-radius:4px;margin-left:4px;vertical-align:1px}
+.sel{background:#f8f9fd;border:1px solid #c9d3f5;border-radius:10px;padding:12px}
+.sel b{display:block;font-size:15px;color:var(--navy)}.sel small{display:block;color:var(--mut);font-size:12px;margin-top:3px}
+.sel .row{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:4px}
+.seg button{padding:10px;border:1px solid var(--line);background:#fff;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;color:#3a4566}
+.seg button.on{background:var(--navy);color:#fff;border-color:var(--navy)}.seg button:disabled{opacity:.45}
+.done{margin-top:10px;font-size:12px}.done summary{cursor:pointer;color:var(--blue);font-weight:600}
+.done ol{margin:6px 0 0;padding-left:20px;color:#3a4566}.done li{margin:2px 0}
 </style>
 </head>
 <body>
-<header><h1>Competitor Energy Label Scan <span id="modeTag"></span></h1><p>Kunan ng picture ang DOE Energy Label — auto-basa ang EER, model at QR</p></header>
+<header><h1>Competitor Energy Label Scan <span id="modeTag"></span></h1><p>Region → TS → Store · Kunan ng picture ang DOE Energy Label — auto-basa ang EER, model at QR</p></header>
 <main>
 <div class="card">
-  <h2>TS & Store</h2>
-  <label class="req">TS Name</label><input id="ts" placeholder="Pangalan mo">
-  <div class="grid">
-    <div><label class="req">Region</label><input id="region" list="regions" placeholder="e.g. South Luzon"></div>
-    <div><label>Area / City</label><input id="area" placeholder="e.g. Batangas"></div>
+  <h2><span class="n">1</span>Region · TS · Store</h2>
+  <div id="pick">
+    <div class="grid">
+      <div><label class="req">Region</label><select id="region"></select></div>
+      <div><label class="req">TS</label><select id="ts" disabled></select></div>
+    </div>
+    <label class="req">Store</label>
+    <input id="sq" placeholder="Hanapin ang store (pangalan o Store ID)" autocomplete="off">
+    <div class="slist" id="slist"></div>
   </div>
-  <datalist id="regions"><option>NCR</option><option>North Luzon</option><option>Central Luzon</option><option>South Luzon</option><option>Visayas</option><option>Mindanao</option></datalist>
-  <label class="req">Store / Dealer</label><input id="store" placeholder="Store name">
+  <div id="picked" style="display:none">
+    <div class="sel"><div class="row"><div><b id="pName"></b><small id="pMeta"></small></div><button class="ghost" id="change">Palitan</button></div>
+      <details class="done" id="doneBox"><summary id="doneSum"></summary><ol id="doneList"></ol></details></div>
+    <label class="req">Sino ang nag-scan</label>
+    <div class="seg"><button id="rTS" class="on">TS</button><button id="rPR">Promoter</button></div>
+    <div id="prWrap" style="display:none"><label class="req">Pangalan ng Promoter</label><input id="prName" placeholder="Buong pangalan"></div>
+    <p class="tip" id="prTip"></p>
+  </div>
+  <div class="status" id="sstatus"></div>
 </div>
 
 <div class="card">
-  <h2>Scan Energy Label</h2>
+  <h2><span class="n">2</span>Scan Energy Label</h2>
   <div class="chips" id="chips"></div>
   <input type="file" id="cam" accept="image/*" capture="environment" hidden>
   <button class="btn primary" id="scanBtn">📷 Kunan ang Energy Label</button>
@@ -61,7 +92,7 @@ input,textarea,select{width:100%;padding:10px;border:1px solid var(--line);borde
 </div>
 
 <div class="card" id="result" style="display:none">
-  <h2>I-check ang details</h2>
+  <h2><span class="n">3</span>I-check at i-edit kung mali</h2>
   <div class="hero"><input id="rating" inputmode="decimal" placeholder="0.00"><div><b id="ratingLbl">Energy Efficiency Rating</b><br><span>Tingnan kung tugma sa label</span></div></div>
   <div class="grid">
     <div><label class="req">Brand</label><select id="brand"></select></div>
@@ -86,12 +117,7 @@ input,textarea,select{width:100%;padding:10px;border:1px solid var(--line);borde
 <div class="foot">RMAS · Competitor Energy Label Survey</div>
 </main>
 <script>
-/* ===== CONFIG: i-paste ang Web App URL ng Code.gs (blank = TEST MODE, sa device lang nase-save) ===== */
-const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyoOqUUMUMmvN9xKW5PUJEJZFmZ6u2lN44abCt3A4Socsbf793_D5RRDhnQxA_QELJHiw/exec";
-/* ==================================================================================================== */
-const TARGET_BRANDS=['LG','PANASONIC','CONDURA','CARRIER','KOLIN','TCL'];
-const REQUIRED_YEAR='2026'; // Issuance Year na tinatanggap lang
-
+/* ---------- OCR (hindi binago mula sa unang version) ---------- */
 function parseLabel(text){
   const L=text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
   const all=L.join('\n');
@@ -132,31 +158,92 @@ function parseLabel(text){
   return out;
 }
 
-
-
-const $=id=>document.getElementById(id);
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
-const canonBrand=b=>{const u=String(b||'').toUpperCase().trim();for(const t of TARGET_BRANDS){if(new RegExp('(^|[^A-Z])'+t+'([^A-Z]|$)').test(u)) return t}return u};
-const norm=m=>String(m||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
-let qrText='',photoData='',worker=null;
-if(!SCRIPT_URL) $('modeTag').innerHTML='<span class="mode">TEST MODE</span>';
+let STORES=[],CUR=null,RTYPE='TS',SCANNED=[],LAST={};
+let qrText='',photoData='';
+if(TEST_MODE) $('modeTag').innerHTML='<span class="mode">TEST MODE</span>';
 $('chips').innerHTML=TARGET_BRANDS.map(b=>'<span>'+b+'</span>').join('');
 $('brand').innerHTML='<option value="">— Piliin —</option>'+TARGET_BRANDS.map(b=>`<option>${b}</option>`).join('');
-['ts','region','area','store'].forEach(k=>{try{$(k).value=localStorage.getItem('els_'+k)||''}catch(e){}});
+const mem={get:k=>{try{return JSON.parse(localStorage.getItem('els2_'+k))}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem('els2_'+k,JSON.stringify(v))}catch(e){}}};
 
-function status(msg,cls){const s=$('status');s.style.display=msg?'block':'none';s.className='status s-'+cls;s.innerHTML=msg}
-function showBlock(title,msg){$('result').style.display='none';status('','info');const b=$('block');b.innerHTML='<b>'+title+'</b><small>'+msg+'</small>';b.style.display='block';if(navigator.vibrate) navigator.vibrate([80,60,80])}
-function showDup(d){const dt=d.timestamp?new Date(d.timestamp).toLocaleString('en-PH',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
-  showBlock('⛔ This model is already scanned',esc([d.brand,d.model].filter(Boolean).join(' '))+'<br>Na-scan na ni '+esc(d.ts||'—')+' sa '+esc(d.store||'—')+(dt?' ('+dt+')':'')+'.<br>Hindi na ito papasok. Kunan na ang ibang model.')}
-function wrongYear(y){showBlock('⛔ Hindi '+REQUIRED_YEAR+' ang Issuance Year: '+esc(y),'Issuance Year '+REQUIRED_YEAR+' lang ang tinatanggap.<br>Kung mali ang basa ng taon, kunan ulit ang label nang mas malinaw.')}
-function notTarget(b){showBlock('⛔ Hindi target brand: '+esc(b),'Kinukuha lang: '+TARGET_BRANDS.join(', ')+'.<br>Kung mali ang basa ng brand, kunan ulit ang label.')}
-function needInfo(){for(const k of ['ts','region','store']) if(!$(k).value.trim()){$(k).focus();status('Pakilagay muna ang '+({ts:'TS Name',region:'Region',store:'Store'})[k]+'.','err');return false}
-  ['ts','region','area','store'].forEach(k=>{try{localStorage.setItem('els_'+k,$(k).value.trim())}catch(e){}});return true}
+function status(msg,cls,id){const s=$(id||'status');s.style.display=msg?'block':'none';s.className='status s-'+cls;s.innerHTML=msg}
+
+/* ================= 1. Region → TS → Store ================= */
+async function loadStores(){
+  status('<span class="spin"></span>Kinukuha ang listahan ng store…','info','sstatus');
+  try{const j=await apiGet('stores');STORES=j.stores.map(r=>({id:String(r[0]),name:r[1],region:r[2],ts:r[3],outbase:!!r[4],agency:r[5]||''}));mem.set('stores',STORES);status('','info','sstatus')}
+  catch(e){STORES=mem.get('stores')||[];status(STORES.length?'⚠️ Walang connection — huling listahan ang gamit.':'❌ Hindi makuha ang listahan ng store. I-refresh kapag may signal.',STORES.length?'warn':'err','sstatus')}
+  if(!STORES.length&&!TEST_MODE) return;
+  if(!STORES.length) status('TEST MODE: wala pang store. Buksan ang dashboard → Admin → Stores → Import ALL STORE.xlsx.','warn','sstatus');
+  const regs=[...new Set(STORES.map(s=>s.region))].sort();
+  $('region').innerHTML='<option value="">— Region —</option>'+regs.map(r=>`<option>${esc(r)}</option>`).join('');
+  const last=mem.get('pick')||{};
+  if(last.region&&regs.includes(last.region)){$('region').value=last.region;fillTs();if(last.ts)$('ts').value=last.ts}
+  const s=last.id&&STORES.find(x=>x.id===last.id);
+  if(s){RTYPE=last.rtype==='Promoter'&&s.outbase?'Promoter':'TS';$('prName').value=last.prName||'';pickStore(s)}else renderList();
+}
+function fillTs(){const r=$('region').value,ts=[...new Set(STORES.filter(s=>s.region===r).map(s=>s.ts))].sort();
+  const ag=t=>{const s=STORES.find(x=>x.ts===t&&x.agency);return s?' · '+s.agency:''};
+  $('ts').innerHTML='<option value="">'+(r?'— TS ('+ts.length+') —':'— piliin muna ang Region —')+'</option>'+ts.map(t=>`<option value="${esc(t)}">${esc(t+ag(t))}</option>`).join('');$('ts').disabled=!r}
+function renderList(){
+  const r=$('region').value,t=$('ts').value,q=nk($('sq').value);
+  if(!r&&!q){$('slist').innerHTML='<div class="none">Piliin ang Region at TS, o i-type ang pangalan ng store.</div>';return}
+  const rows=STORES.filter(s=>(!r||s.region===r)&&(!t||s.ts===t)&&(!q||nk(s.name+' '+s.id).includes(q)));
+  if(!t&&!q){$('slist').innerHTML='<div class="none">Piliin ang TS ('+new Set(rows.map(s=>s.ts)).size+' TS sa '+esc(r)+'), o i-type ang store.</div>';return}
+  const sc=mem.get('counts')||{};
+  $('slist').innerHTML=rows.length?rows.slice(0,80).map(s=>`<button data-id="${esc(s.id)}">${esc(s.name)}${s.outbase?'<span class="ob">OUTBASE</span>':''}${sc[s.id]?'<span class="cnt">✓ '+sc[s.id]+' scan</span>':''}<small>ID ${esc(s.id)}${t?'':' · '+esc(s.ts)}${s.agency?' · '+esc(s.agency):''}</small></button>`).join('')+(rows.length>80?'<div class="none">+'+(rows.length-80)+' pa — i-type para paliitin</div>':'')
+    :'<div class="none">Walang store na tugma. Kung bago o wala sa listahan, sabihan ang RMAS admin.</div>';
+  $('slist').querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>pickStore(STORES.find(s=>s.id===b.dataset.id)));
+}
+$('region').onchange=()=>{fillTs();renderList()};
+$('ts').onchange=renderList;$('sq').oninput=renderList;
+function pickStore(s){
+  CUR=s;$('pick').style.display='none';$('picked').style.display='block';
+  $('pName').textContent=s.name;
+  $('pMeta').innerHTML='ID '+esc(s.id)+' · '+esc(s.region)+' · TS: '+esc(s.ts)+(s.agency?' · Agency: '+esc(s.agency):'')+(s.outbase?' <span class="ob">OUTBASE</span>':'');
+  if(!s.outbase) RTYPE='TS';
+  setR(RTYPE);saveMem();loadScanned();
+}
+$('change').onclick=()=>{CUR=null;$('picked').style.display='none';$('pick').style.display='block';$('sq').value='';saveMem();renderList();hideResult()};
+function setR(t){RTYPE=t;$('rTS').classList.toggle('on',t==='TS');$('rPR').classList.toggle('on',t==='Promoter');$('rPR').disabled=!(CUR&&CUR.outbase);
+  $('prWrap').style.display=t==='Promoter'?'block':'none';
+  $('prTip').textContent=CUR&&CUR.outbase?'Outbase store: puwedeng ang Promoter ang mag-scan.':'Ang Promoter ay puwede lang sa Outbase store.';saveMem()}
+$('rTS').onclick=()=>setR('TS');$('rPR').onclick=()=>{if(CUR&&CUR.outbase)setR('Promoter')};
+$('prName').oninput=saveMem;
+function saveMem(){mem.set('pick',{region:CUR?CUR.region:$('region').value,ts:CUR?CUR.ts:$('ts').value,id:CUR?CUR.id:'',rtype:RTYPE,prName:$('prName').value.trim()});
+  if(CUR){$('region').value=CUR.region;fillTs();$('ts').value=CUR.ts}}
+async function loadScanned(){
+  const id=CUR.id;SCANNED=(mem.get('scanned')||{})[id]||[];showScanned();
+  const j=await apiPost({action:'storeScans',storeId:id});
+  if(j.ok&&CUR&&CUR.id===id){SCANNED=j.scans;const all=mem.get('scanned')||{};all[id]=SCANNED;mem.set('scanned',all);showScanned()}
+}
+function showScanned(){
+  const c=mem.get('counts')||{};c[CUR.id]=SCANNED.length;mem.set('counts',c);
+  $('doneBox').style.display=SCANNED.length?'block':'none';
+  $('doneSum').textContent='Na-scan na sa store na ito: '+SCANNED.length+' model';
+  $('doneList').innerHTML=SCANNED.map(s=>`<li><b>${esc(s[0])} ${esc(s[1])}</b> · ${esc(s[2])}</li>`).join('');
+}
+function respondent(){return RTYPE==='Promoter'?$('prName').value.trim():CUR.ts}
+function needInfo(){
+  if(!CUR){status('Piliin muna ang Region, TS at Store.','err','sstatus');window.scrollTo({top:0,behavior:'smooth'});return false}
+  if(RTYPE==='Promoter'&&!$('prName').value.trim()){$('prName').focus();status('Ilagay ang pangalan ng Promoter.','err','sstatus');return false}
+  status('','info','sstatus');return true}
+
+/* ================= 2. Scan ================= */
+function hideResult(){$('result').style.display='none';$('block').style.display='none'}
+function showBlock(title,msg,editP){$('result').style.display='none';status('','info');const b=$('block');
+  b.innerHTML='<b>'+title+'</b><small>'+msg+'</small>'+(editP?'<br><button class="ghost" id="forceEdit">✏️ Mali ang nabasa? I-edit nang manual</button>':'');b.style.display='block';
+  if(editP) $('forceEdit').onclick=()=>{b.style.display='none';fill(editP.p,editP.br);status('✏️ I-edit ang mali, saka Submit. Titingnan ulit ng server ang brand, taon at duplicate.','warn')};
+  if(navigator.vibrate) navigator.vibrate([80,60,80])}
+function showDup(d,e){const dt=d.timestamp?new Date(d.timestamp).toLocaleString('en-PH',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
+  showBlock('⛔ Na-scan na ang model na ito sa store na ito',esc([d.brand,d.model].filter(Boolean).join(' '))+'<br>Na-scan na ni '+esc(d.respondentName||d.ts||'—')+(dt?' ('+dt+')':'')+'.<br>Puwede itong i-scan sa ibang store, pero hindi na ulit dito. Kunan na ang ibang model.',e)}
+function wrongYear(y,e){showBlock('⛔ Hindi '+REQUIRED_YEAR+' ang Issuance Year: '+esc(y),'Issuance Year '+REQUIRED_YEAR+' lang ang tinatanggap.<br>Kung mali ang basa ng taon, kunan ulit nang mas malinaw o i-edit.',e)}
+function notTarget(b,e){showBlock('⛔ Hindi target brand: '+esc(b),'Kinukuha lang: '+TARGET_BRANDS.join(', ')+'.<br>Kung mali ang basa ng brand, kunan ulit o i-edit.',e)}
 
 async function checkDup(model,qr,cn){
-  if(!SCRIPT_URL){const nm=norm(model),nc=norm(cn);return JSON.parse(localStorage.getItem('els_records')||'[]').find(r=>(nm&&norm(r.model)===nm)||(qr&&r.qrLink===qr)||(nc&&norm(r.cn)===nc))||null}
-  try{const r=await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'check',model,qr,cn})});return (await r.json()).duplicate||null}catch(e){return null}
-}
+  const nm=nk(model),loc=nm&&SCANNED.find(s=>nk(s[1])===nm);
+  if(loc) return {brand:loc[0],model:loc[1],respondentName:loc[3],timestamp:loc[4]};
+  const j=await apiPost({action:'check',storeId:CUR.id,model,qr,cn});return j.ok?j.duplicate:null}
+
 function loadImg(f){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=r.result};r.readAsDataURL(f)})}
 function canvasOf(img,maxW){const s=Math.min(1,maxW/img.naturalWidth);const c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*s);c.height=Math.round(img.naturalHeight*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c}
 function readQR(img){for(const w of [1000,1500,700]){const c=canvasOf(img,w),d=c.getContext('2d').getImageData(0,0,c.width,c.height);const q=jsQR(d.data,d.width,d.height,{inversionAttempts:'attemptBoth'});if(q&&q.data) return q.data}return ''}
@@ -245,7 +332,7 @@ setTimeout(()=>{if(window.Tesseract) getWorkers().catch(()=>{})},800);
 $('scanBtn').onclick=()=>{if(needInfo()) $('cam').click()};
 $('cam').onchange=async e=>{
   const f=e.target.files[0];if(!f) return;$('cam').value='';
-  $('block').style.display='none';$('result').style.display='none';
+  hideResult();
   const img=await loadImg(f);$('preview').src=img.src;$('preview').style.display='block';
   $('scanBtn').disabled=true;
   status('<span class="spin"></span>Inihahanda ang label…','info');
@@ -254,52 +341,53 @@ $('cam').onchange=async e=>{
   try{p=await analyze(img,pc=>status('<span class="spin"></span>Binabasa ang label… '+pc+'%','info'))}
   catch(err){status('❌ Hindi mabasa ang text ('+esc(err.message)+'). I-type na lang ang details.','err')}
   $('scanBtn').disabled=false;$('scanBtn').textContent='📷 Kunan ulit / Susunod na label';
-  const br=canonBrand(p.brand);
-  if(p.brand&&!TARGET_BRANDS.includes(br)){notTarget(br);return}
-  if(p.year&&p.year!==REQUIRED_YEAR){wrongYear(p.year);return}
+  const br=canonBrand(p.brand),ed={p,br};
+  if(p.brand&&!TARGET_BRANDS.includes(br)){notTarget(br,ed);return}
+  if(p.year&&p.year!==REQUIRED_YEAR){wrongYear(p.year,ed);return}
   const dup=await checkDup(p.model,qrText,p.cn);
-  if(dup){showDup(dup);return}
+  if(dup){showDup(dup,ed);return}
   fill(p,br);
-  // kapag nabasa ang taon, naka-lock; kapag hindi, i-type ng TS
-  $('year').readOnly=!!p.year;$('year').style.background=p.year?'#f3f5f9':'';
   const miss=[!p.rating&&'EER',!br&&'brand',!p.model&&'model',!p.year&&'Issuance Year'].filter(Boolean);
   if(miss.length) status('⚠️ Hindi nabasa: '+miss.join(', ')+'. I-type o kunan ulit nang mas malapit.','warn');
-  else status('✅ Nabasa. I-check ang EER at model, tapos Submit.','ok');
+  else status('✅ Nabasa. I-check at i-edit kung may mali, tapos Submit.','ok');
 };
 function fill(p,br){
   $('rating').value=p.rating!==''&&p.rating!=null?(+p.rating).toFixed(2):'';
   $('ratingLbl').textContent=p.ratingLabel||'Energy Efficiency Rating';
   $('brand').value=TARGET_BRANDS.includes(br)?br:'';
   ['category','model','year','refrigerant','installType','cn'].forEach(k=>$(k).value=p[k]??'');
-  ['kwh','capacity','power'].forEach(k=>$(k).value=p[k]!==''&&p[k]!=null?(+p[k]).toFixed(2):'');
+  ['kwh','capacity','power'].forEach(k=>$(k).value=p[k]!==''&&p[k]!=null&&!isNaN(p[k])?(+p[k]).toFixed(2):'');
   $('capUnit').textContent=p.capacityUnit||'kW';
   $('qrline').innerHTML=qrText?'QR: <a href="'+esc(qrText)+'" target="_blank" rel="noopener">DOE link ✓</a>':'QR: hindi nabasa (ok lang)';
   $('result').style.display='block';$('result').scrollIntoView({behavior:'smooth',block:'start'});
 }
+
+/* ================= 3. Submit ================= */
 $('submitBtn').onclick=async()=>{
   if(!needInfo()) return;const v=k=>$(k).value.trim();
   for(const k of ['rating','brand','model','year']) if(!v(k)){$(k).focus();status('Pakilagay ang '+({rating:'EER rating',brand:'Brand',model:'Model',year:'Issuance Year'})[k]+'.','err');return}
-  if(v('year')!==REQUIRED_YEAR){wrongYear(v('year'));return}
-  const rec={id:'ELS-'+Date.now().toString(36).toUpperCase(),timestamp:new Date().toISOString(),ts:v('ts'),region:v('region'),area:v('area'),store:v('store'),
+  if(isNaN(parseFloat(v('rating')))){$('rating').focus();status('Numero lang ang EER rating.','err');return}
+  if(v('year')!==REQUIRED_YEAR){$('year').focus();status('⛔ Issuance Year '+REQUIRED_YEAR+' lang ang tinatanggap (nakalagay: '+esc(v('year'))+'). Kung hindi '+REQUIRED_YEAR+' ang nasa label, huwag nang i-submit.','err');return}
+  const key=[CUR.id,nk(v('model')),v('rating')].join('|');
+  if(!LAST.key||LAST.key!==key) LAST={key,id:'ELS-'+Date.now().toString(36).toUpperCase()+Math.random().toString(36).slice(2,5).toUpperCase()};
+  const rec={id:LAST.id,timestamp:new Date().toISOString(),storeId:CUR.id,store:CUR.name,region:CUR.region,ts:CUR.ts,agency:CUR.agency,area:'',
+    respondentType:RTYPE,respondentName:respondent(),
     brand:v('brand'),model:v('model').toUpperCase(),category:v('category'),rating:parseFloat(v('rating')),ratingLabel:$('ratingLbl').textContent,kwh:v('kwh'),capacity:v('capacity'),capacityUnit:$('capUnit').textContent,
     power:v('power'),refrigerant:v('refrigerant'),installType:v('installType'),year:v('year'),cn:v('cn').toUpperCase(),qrLink:qrText,remarks:v('remarks')};
   const b=$('submitBtn');b.disabled=true;b.textContent='Sending…';
   try{
-    let j;
-    if(SCRIPT_URL){const r=await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'submit',record:rec,photo:photoData})});j=await r.json()}
-    else{const d=await checkDup(rec.model,rec.qrLink,rec.cn);
-      if(d) j={ok:false,code:'duplicate',duplicate:d};
-      else{const list=JSON.parse(localStorage.getItem('els_records')||'[]');rec.photoUrl=photoData;list.push(rec);
-        try{localStorage.setItem('els_records',JSON.stringify(list))}catch(e){rec.photoUrl='';localStorage.setItem('els_records',JSON.stringify(list))}j={ok:true}}}
+    const j=await apiPost({action:'submit',record:rec,photo:photoData});
     if(j.code==='duplicate') showDup(j.duplicate);
     else if(j.code==='not_target') notTarget(rec.brand);
     else if(j.code==='wrong_year') wrongYear(rec.year);
     else if(!j.ok) throw new Error(j.error||'Server error');
-    else{status('✅ Submitted: <b>'+esc(rec.brand+' '+rec.model)+'</b> · '+rec.rating.toFixed(2)+'. Kunan na ang susunod.','ok');
-      $('result').style.display='none';$('preview').style.display='none';$('remarks').value='';qrText=photoData='';window.scrollTo({top:0,behavior:'smooth'})}
+    else{status('✅ Submitted: <b>'+esc(rec.brand+' '+rec.model)+'</b> · '+rec.rating.toFixed(2)+' · '+esc(CUR.name)+'. Kunan na ang susunod.','ok');
+      SCANNED.push([rec.brand,rec.model,rec.rating,rec.respondentName,rec.timestamp]);const all=mem.get('scanned')||{};all[CUR.id]=SCANNED;mem.set('scanned',all);showScanned();
+      LAST={};$('result').style.display='none';$('preview').style.display='none';$('remarks').value='';qrText=photoData='';window.scrollTo({top:0,behavior:'smooth'})}
   }catch(e){status('❌ Hindi na-send: '+esc(e.message)+'. Subukan ulit.','err')}
   b.disabled=false;b.textContent='Submit';
 };
+loadStores();
 </script>
 </body>
 </html>
