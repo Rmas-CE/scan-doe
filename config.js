@@ -55,7 +55,8 @@ const LocalApi = (() => {
           if (r.respondentType !== 'Promoter') r.respondentName = st.ts;
           Object.assign(r, { store: st.name, region: st.region, ts: st.ts, agency: st.agency || '' });
           const d = dup(st.id, r.model, r.qrLink, r.cn); if (d) return { ok: false, code: 'duplicate', duplicate: d };
-          r.photoUrl = b.photo || ''; const L = recs(); L.push(r); sv('els_records', L); return { ok: true };
+          r.entryMode = r.entryMode === 'Manual' ? 'Manual' : 'Scan';
+          r.photoUrl = r.entryMode === 'Manual' ? '' : (b.photo || ''); const L = recs(); L.push(r); sv('els_records', L); return { ok: true };
         }
         case 'auth': return { ok: true };
         case 'update': {

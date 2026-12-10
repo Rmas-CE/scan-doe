@@ -190,7 +190,7 @@ function vNone(){
 function vScans(){
   const rows=fRec();
   const cols=[['_img','',(r,i)=>thumb(r,i)],['timestamp','Date',r=>dt(r.timestamp)],['rating','Rating',r=>isNaN(r.rating)?'–':`<span class="eer">${fmt(r.rating)}</span>`],['brand','Brand'],['model','Model',r=>`<a href="#" onclick="return false"><b>${esc(r.model||'(blank)')}</b></a>`],
-    ['store','Store',r=>esc(r.store)+(r.S?'':' <span class="cl" title="Hindi tugma sa store list — i-edit para itama">NO MATCH</span>')],['R','Region'],['T','TS'],['A','Agency'],['respondentName','Scanned by',r=>esc(r.respondentName||r.ts||'–')+(r.respondentType==='Promoter'?' <span class="ob">PROMOTER</span>':'')],['_qr','',r=>(r.qrLink)?`<a href="${esc(r.qrLink)}" target="_blank" rel="noopener">DOE↗</a>`:'']];
+    ['store','Store',r=>esc(r.store)+(r.S?'':' <span class="cl" title="Hindi tugma sa store list — i-edit para itama">NO MATCH</span>')],['R','Region'],['T','TS'],['A','Agency'],['respondentName','Scanned by',r=>esc(r.respondentName||r.ts||'–')+(r.respondentType==='Promoter'?' <span class="ob">PROMOTER</span>':'')],['entryMode','Entry',r=>r.entryMode==='Manual'?'<span class="ob">MANUAL</span>':'Scan'],['_qr','',r=>(r.qrLink)?`<a href="${esc(r.qrLink)}" target="_blank" rel="noopener">DOE↗</a>`:'']];
   $('view').innerHTML=`<div class="card"><h2>All scans · ${rows.length}</h2>${table('scans',rows,cols,{click:1,sort:{k:'timestamp',d:-1}})}</div>`;
   wire('scans',rows,detail);
 }
@@ -228,7 +228,7 @@ function vStores(){
 function detail(r){
   $('mbox').style.gridTemplateColumns='';
   const det=[['Rating',fmt(r.rating)+(r.ratingLabel?' ('+r.ratingLabel+')':'')],['Brand',r.brand],['Model',r.model],['Product Type',r.category],['Monthly kWh',r.kwh],['Capacity',r.capacity?r.capacity+' '+(r.capacityUnit||''):''],['Power Input',r.power?r.power+' W':''],['Refrigerant',r.refrigerant],['Installation',r.installType],['Issuance Year',r.year],['CN',r.cn],
-    ['Store',(r.store||'')+(r.sid?' (ID '+r.sid+')':' — hindi tugma sa store list')],['Region',r.R],['TS',r.T],['Agency',r.A],['Scanned by',(r.respondentName||r.ts||'')+(r.respondentType?' · '+r.respondentType:'')],['Scanned',dt(r.timestamp)],['Remarks',r.remarks]];
+    ['Store',(r.store||'')+(r.sid?' (ID '+r.sid+')':' — hindi tugma sa store list')],['Region',r.R],['TS',r.T],['Agency',r.A],['Scanned by',(r.respondentName||r.ts||'')+(r.respondentType?' · '+r.respondentType:'')],['Entry',r.entryMode==='Manual'?'Manual entry (walang picture)':r.entryMode||'Scan'],['Scanned',dt(r.timestamp)],['Remarks',r.remarks]];
   const pic=r.photoUrl?String(r.photoUrl).replace(/sz=w\d+/,'sz=w1200'):'';
   $('mbox').innerHTML=`<div>${pic?`<img src="${esc(pic)}">`:'<div class="empty">No image</div>'}</div>
     <div><dl>${det.filter(x=>x[1]!==''&&x[1]!=null&&x[1]!=='–').map(([a,b])=>`<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl>
@@ -342,7 +342,7 @@ async function exportXlsx(only){
   add('Stores Without Scan',noneRows);
   if(!only){
     add('Store Coverage',[['Store ID','Store Name','Region','TS','Agency','Type','Status','Scans','Last Scan','Note']].concat(fStores(true).map(s=>[s.id,s.name,s.region,s.ts,s.agency,s.outbase?'Outbase':'Regular',s.status,s.scans,s.last?new Date(s.last).toLocaleString('en-PH'):'',s.note])));
-    const keys=[['timestamp','Date'],['A','Agency'],['R','Region'],['T','TS'],['sid','Store ID'],['store','Store'],['respondentType','Scanned By Type'],['respondentName','Scanned By'],['brand','Brand'],['model','Model'],['category','Product Type'],['ratingLabel','Rating Label'],['rating','Rating'],['kwh','Monthly kWh'],['capacity','Capacity'],['capacityUnit','Capacity Unit'],['power','Power Input (W)'],['refrigerant','Refrigerant'],['installType','Installation Type'],['year','Issuance Year'],['cn','CN'],['qrLink','DOE QR Link'],['remarks','Remarks'],['photoUrl','Photo'],['id','Scan ID']];
+    const keys=[['timestamp','Date'],['A','Agency'],['R','Region'],['T','TS'],['sid','Store ID'],['store','Store'],['respondentType','Scanned By Type'],['respondentName','Scanned By'],['entryMode','Entry (Scan / Manual)'],['brand','Brand'],['model','Model'],['category','Product Type'],['ratingLabel','Rating Label'],['rating','Rating'],['kwh','Monthly kWh'],['capacity','Capacity'],['capacityUnit','Capacity Unit'],['power','Power Input (W)'],['refrigerant','Refrigerant'],['installType','Installation Type'],['year','Issuance Year'],['cn','CN'],['qrLink','DOE QR Link'],['remarks','Remarks'],['photoUrl','Photo'],['id','Scan ID']];
     add('Scans',[keys.map(k=>k[1])].concat(fRec().map(r=>keys.map(([k])=>k==='timestamp'?new Date(r[k]).toLocaleString('en-PH'):(k==='rating'&&isNaN(r[k]))?'':r[k]??''))));
   }
   const tag=[f.a,f.r,f.t].filter(Boolean).join('_').replace(/[^\w]+/g,'-');

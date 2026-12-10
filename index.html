@@ -21,6 +21,9 @@ select:disabled{background:#f3f5f9;color:#9aa1b2}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:15px;border:0;border-radius:10px;font-size:16px;font-weight:600;cursor:pointer}
 .primary{background:var(--blue);color:#fff}.btn:disabled{opacity:.5}
+.alt{background:#fff;color:var(--blue);border:2px solid var(--blue);margin-top:10px;padding:12px}
+.mnote{display:none;background:#fff4e0;border:1px solid #f3d29a;color:#7a4a00;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.45;margin-bottom:10px}
+.etag{display:inline-block;font-size:10px;font-weight:700;padding:2px 7px;border-radius:4px;margin-left:6px;vertical-align:1px;background:#fff4e0;color:#b26a00}
 .ghost{background:#eef1f8;color:var(--blue);padding:9px 12px;font-size:13px;border:0;border-radius:8px;font-weight:600;cursor:pointer}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}.chips span{font-size:12px;font-weight:700;background:#eef1f8;color:var(--blue);padding:4px 9px;border-radius:14px}
 .tip{font-size:12px;color:var(--mut);text-align:center;margin:8px 0 0}
@@ -85,15 +88,17 @@ select:disabled{background:#f3f5f9;color:#9aa1b2}
   <h2><span class="n">2</span>Scan Energy Label</h2>
   <div class="chips" id="chips"></div>
   <input type="file" id="cam" accept="image/*" capture="environment" hidden>
+  <div class="mnote" id="manualNote">🔒 <b>SM / Star Appliance store</b> — mahigpit sa picture. Gamitin ang <b>Manual Entry</b>: tingnan ang DOE label at i-type ang details. Kung pinayagan kang kumuha ng picture, puwede pa ring gamitin ang camera.</div>
   <button class="btn primary" id="scanBtn">📷 Kunan ang Energy Label</button>
-  <p class="tip">Issuance Year 2026 lang ang tinatanggap · Buong label sa picture (kita ang QR at mga numero) · diretso · maliwanag · walang glare</p>
+  <button class="btn alt" id="manualBtn">✍️ Manual Entry (walang picture)</button>
+  <p class="tip" id="scanTip">Issuance Year 2026 lang ang tinatanggap · Buong label sa picture (kita ang QR at mga numero) · diretso · maliwanag · walang glare</p>
   <img id="preview" alt="">
   <div class="status" id="status"></div>
   <div class="block" id="block"></div>
 </div>
 
 <div class="card" id="result" style="display:none">
-  <h2><span class="n">3</span>I-check at i-edit kung mali</h2>
+  <h2><span class="n">3</span><span id="resTitle">I-check at i-edit kung mali</span><span class="etag" id="entryTag" style="display:none">MANUAL ENTRY</span></h2>
   <div class="hero"><input id="rating" inputmode="decimal" placeholder="0.00"><div><b id="ratingLbl">Energy Efficiency Rating</b><br><span>Tingnan kung tugma sa label</span></div></div>
   <div class="grid">
     <div><label class="req">Brand</label><select id="brand"></select></div>
@@ -207,9 +212,10 @@ function pickStore(s){
   $('pName').textContent=s.name;
   $('pMeta').innerHTML='ID '+esc(s.id)+' · '+esc(s.region)+' · TS: '+esc(s.ts)+(s.agency?' · Agency: '+esc(s.agency):'')+(s.outbase?' <span class="ob">OUTBASE</span>':'');
   if(s.agency) $('agency').value=s.agency;
-  setR(RTYPE);saveMem();loadScanned();
+  if(noPhoto(s)) $('pMeta').innerHTML+=' <span class="ob">SM / STAR · MANUAL ENTRY</span>';
+  setR(RTYPE);saveMem();loadScanned();applyMode();
 }
-$('change').onclick=()=>{CUR=null;$('picked').style.display='none';$('pick').style.display='block';$('sq').value='';saveMem();renderList();hideResult()};
+$('change').onclick=()=>{CUR=null;$('picked').style.display='none';$('pick').style.display='block';$('sq').value='';saveMem();renderList();hideResult();applyMode()};
 // TS o Promoter: puwedeng sumagot ang alinman sa lahat ng store
 function setR(t){RTYPE=t;$('rTS').classList.toggle('on',t==='TS');$('rPR').classList.toggle('on',t==='Promoter');
   $('prWrap').style.display=t==='Promoter'?'block':'none';
@@ -336,10 +342,30 @@ function getWorkers(){
 // i-preload ang OCR habang nagfi-fill-up ang TS
 setTimeout(()=>{if(window.Tesseract) getWorkers().catch(()=>{})},800);
 
+/* ---------- Manual entry: para sa store na mahigpit sa picture. SM / Star Appliance: Manual Entry ang una,
+   pero puwede pa ring kumuha ng picture kapag pinayagan sila. ---------- */
+const NOPHOTO=/(^|[^A-Z])(SM|STAR)[\s_-]*APPLIANCE/i;
+const noPhoto=s=>!!s&&NOPHOTO.test(s.name);
+let MODE='Scan';
+function applyMode(){
+  const np=noPhoto(CUR),sb=$('scanBtn'),mb=$('manualBtn');
+  $('manualNote').style.display=np?'block':'none';
+  if(np){sb.parentNode.insertBefore(mb,sb);mb.className='btn primary';sb.className='btn alt';
+    mb.textContent='✍️ Manual Entry — i-type ang nasa DOE label';sb.textContent='📷 Kunan ng picture (kung pinapayagan)'}
+  else{sb.parentNode.insertBefore(sb,mb);sb.className='btn primary';mb.className='btn alt';
+    mb.textContent='✍️ Manual Entry (walang picture)';sb.textContent='📷 Kunan ang Energy Label'}
+}
+$('manualBtn').onclick=()=>{
+  if(!needInfo()) return;
+  hideResult();MODE='Manual';qrText=photoData='';$('preview').style.display='none';
+  fill({},'');
+  status('✍️ Manual entry: tingnan ang DOE label at i-type ang EER, brand, model at Issuance Year (2026 lang).','info');
+  $('rating').focus();
+};
 $('scanBtn').onclick=()=>{if(needInfo()) $('cam').click()};
 $('cam').onchange=async e=>{
   const f=e.target.files[0];if(!f) return;$('cam').value='';
-  hideResult();
+  hideResult();MODE='Scan';
   const img=await loadImg(f);$('preview').src=img.src;$('preview').style.display='block';
   $('scanBtn').disabled=true;
   status('<span class="spin"></span>Inihahanda ang label…','info');
@@ -365,7 +391,9 @@ function fill(p,br){
   ['category','model','year','refrigerant','installType','cn'].forEach(k=>$(k).value=p[k]??'');
   ['kwh','capacity','power'].forEach(k=>$(k).value=p[k]!==''&&p[k]!=null&&!isNaN(p[k])?(+p[k]).toFixed(2):'');
   $('capUnit').textContent=p.capacityUnit||'kW';
-  $('qrline').innerHTML=qrText?'QR: <a href="'+esc(qrText)+'" target="_blank" rel="noopener">DOE link ✓</a>':'QR: hindi nabasa (ok lang)';
+  $('qrline').innerHTML=MODE==='Manual'?'Manual entry — walang picture':qrText?'QR: <a href="'+esc(qrText)+'" target="_blank" rel="noopener">DOE link ✓</a>':'QR: hindi nabasa (ok lang)';
+  $('entryTag').style.display=MODE==='Manual'?'':'none';
+  $('resTitle').textContent=MODE==='Manual'?'I-type ang nasa DOE label':'I-check at i-edit kung mali';
   $('result').style.display='block';$('result').scrollIntoView({behavior:'smooth',block:'start'});
 }
 
@@ -378,7 +406,7 @@ $('submitBtn').onclick=async()=>{
   const key=[CUR.id,nk(v('model')),v('rating')].join('|');
   if(!LAST.key||LAST.key!==key) LAST={key,id:'ELS-'+Date.now().toString(36).toUpperCase()+Math.random().toString(36).slice(2,5).toUpperCase()};
   const rec={id:LAST.id,timestamp:new Date().toISOString(),storeId:CUR.id,store:CUR.name,region:CUR.region,ts:CUR.ts,agency:CUR.agency,area:'',
-    respondentType:RTYPE,respondentName:respondent(),
+    respondentType:RTYPE,respondentName:respondent(),entryMode:MODE,
     brand:v('brand'),model:v('model').toUpperCase(),category:v('category'),rating:parseFloat(v('rating')),ratingLabel:$('ratingLbl').textContent,kwh:v('kwh'),capacity:v('capacity'),capacityUnit:$('capUnit').textContent,
     power:v('power'),refrigerant:v('refrigerant'),installType:v('installType'),year:v('year'),cn:v('cn').toUpperCase(),qrLink:qrText,remarks:v('remarks')};
   const b=$('submitBtn');b.disabled=true;b.textContent='Sending…';
@@ -388,7 +416,7 @@ $('submitBtn').onclick=async()=>{
     else if(j.code==='not_target') notTarget(rec.brand);
     else if(j.code==='wrong_year') wrongYear(rec.year);
     else if(!j.ok) throw new Error(j.error||'Server error');
-    else{status('✅ Submitted: <b>'+esc(rec.brand+' '+rec.model)+'</b> · '+rec.rating.toFixed(2)+' · '+esc(CUR.name)+'. Kunan na ang susunod.','ok');
+    else{status('✅ Submitted: <b>'+esc(rec.brand+' '+rec.model)+'</b> · '+rec.rating.toFixed(2)+' · '+esc(CUR.name)+(MODE==='Manual'?' (manual). Ilagay na ang susunod.':'. Kunan na ang susunod.'),'ok');
       SCANNED.push([rec.brand,rec.model,rec.rating,rec.respondentName,rec.timestamp]);const all=mem.get('scanned')||{};all[CUR.id]=SCANNED;mem.set('scanned',all);showScanned();
       LAST={};$('result').style.display='none';$('preview').style.display='none';$('remarks').value='';qrText=photoData='';window.scrollTo({top:0,behavior:'smooth'})}
   }catch(e){status('❌ Hindi na-send: '+esc(e.message)+'. Subukan ulit.','err')}
