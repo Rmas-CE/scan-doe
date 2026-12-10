@@ -51,6 +51,10 @@ const LocalApi = (() => {
           r.brand = canonBrand(r.brand);
           if (!TARGET_BRANDS.includes(r.brand)) return { ok: false, code: 'not_target' };
           if (String(r.year) !== REQUIRED_YEAR) return { ok: false, code: 'wrong_year' };
+          const cy = (String(r.qrLink || '') + ' ' + String(r.cn || '')).match(/[A-Z]{2,5}-\d{3,4}-(20\d\d)-\d{3,7}/i);
+          if (cy && cy[1] !== REQUIRED_YEAR) return { ok: false, code: 'wrong_year' };
+          if (r.category && !/air\s*-?\s*con/i.test(r.category)) return { ok: false, code: 'not_aircon', error: 'Air Conditioner lang ang tinatanggap.' };
+          if (!(+r.rating >= 1 && +r.rating < 10)) return { ok: false, code: 'rating', error: 'Mali ang EER. Hal. 5.36' };
           if (!st || st.status !== 'ACTIVE') return { ok: false, code: 'store', error: 'Store not found / CLOSED' };
           if (r.respondentType !== 'Promoter') r.respondentName = st.ts;
           Object.assign(r, { store: st.name, region: st.region, ts: st.ts, agency: st.agency || '' });

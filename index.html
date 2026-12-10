@@ -7,6 +7,7 @@
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script src="config.js"></script>
+<script src="ocr.js"></script>
 <style>
 :root{--navy:#0b1f4b;--blue:#1428a0;--bg:#f3f5f9;--line:#dde2ec;--ok:#0f8a4b;--warn:#b26a00;--err:#c0262d;--mut:#6b7385}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:#1b2233}
@@ -36,6 +37,8 @@ select:disabled{background:#f3f5f9;color:#9aa1b2}
 .hero{display:flex;gap:10px;align-items:center;background:#f8f9fd;border-radius:10px;padding:10px;margin-bottom:4px}
 .hero input{font-size:28px;font-weight:800;text-align:center;color:var(--blue);padding:6px;max-width:120px}
 .hero span{font-size:12px;color:var(--mut)}
+.hero.warn{background:#fff4e0;outline:2px solid #f3a93c}.hero.warn span{color:#9a5b00;font-weight:600}
+.rview{display:none;margin:4px 0 10px;text-align:center}.rview img{max-width:100%;max-height:90px;border-radius:6px;border:1px solid #dde}.rview small{display:block;font-size:11px;color:var(--mut)}
 .req::after{content:" *";color:var(--err)}
 .qr{font-size:12px;color:var(--mut);margin-top:8px;word-break:break-all}
 .foot{font-size:11px;color:var(--mut);text-align:center;margin:14px 0 30px}
@@ -99,12 +102,12 @@ select:disabled{background:#f3f5f9;color:#9aa1b2}
 
 <div class="card" id="result" style="display:none">
   <h2><span class="n">3</span><span id="resTitle">I-check at i-edit kung mali</span><span class="etag" id="entryTag" style="display:none">MANUAL ENTRY</span></h2>
-  <div class="hero"><input id="rating" inputmode="decimal" placeholder="0.00"><div><b id="ratingLbl">Energy Efficiency Rating</b><br><span>Tingnan kung tugma sa label</span></div></div>
+  <div class="hero"><input id="rating" inputmode="decimal" placeholder="0.00"><div><b id="ratingLbl">Energy Efficiency Rating</b><br><span id="rateHint">Tingnan kung tugma sa label</span></div></div>
+  <div id="rateView" class="rview"></div>
   <div class="grid">
     <div><label class="req">Brand</label><select id="brand"></select></div>
-    <div><label>Product Type</label><input id="category" list="cats"></div>
+    <div><label>Product Type</label><input id="category" value="Air Conditioner" readonly></div>
   </div>
-  <datalist id="cats"><option>Air Conditioner</option><option>Refrigerator</option><option>Television</option><option>Washing Machine</option></datalist>
   <label class="req">Product Model</label><input id="model">
   <div class="grid">
     <div><label>Monthly kWh</label><input id="kwh" inputmode="decimal"></div>
@@ -123,47 +126,6 @@ select:disabled{background:#f3f5f9;color:#9aa1b2}
 <div class="foot">RMAS · Competitor Energy Label Survey</div>
 </main>
 <script>
-/* ---------- OCR (hindi binago mula sa unang version) ---------- */
-function parseLabel(text){
-  const L=text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
-  const all=L.join('\n');
-  const fix0=s=>s.replace(/(?<=\d)[Oo]|[Oo](?=\d)/g,'0');
-  const num=s=>s?parseFloat(s.replace(/,/g,'')):'';
-  const m=(re)=>{const r=all.match(re);return r?r:null};
-  const out={};
-  const cat=L.slice(0,6).join(' ').match(/Air\s*Conditioner|Refrigerator|Freezer|Television|Washing\s*Machine|Lamp|Lighting|Electric\s*Fan|Rice\s*Cooker|Microwave/i);
-  out.category=cat?cat[0].replace(/\s+/g,' ').replace(/\b\w/g,c=>c.toUpperCase()):'';
-  let r;
-  r=m(/Brand\s*Name\s*[:;]?\s*([^\n]+)/i); out.brand=r?r[1].trim().toUpperCase():'';
-  r=m(/Product\s*Model\s*[:;]?\s*([^\n]+)/i); out.model=r?fix0(r[1].replace(/\s+/g,'')).toUpperCase():'';
-  r=m(/Issuance\s*Year[^:\n]*[:;]?\s*(\d{4})/i); out.year=r?r[1]:'';
-  r=m(/(Monthly|Annual)\s*Energy\s*Consumption[^:\n]*[:;]?\s*([\d.,]+)/i); out.kwh=r?num(r[2]):''; out.kwhBasis=r?r[1]:'';
-  r=m(/((?:Cooling|Heating|Storage|Rated)?\s*Capacity)\s*\(([^)]+)\)\s*[:;]?\s*([\d.,]+)/i); out.capacity=r?num(r[3]):''; out.capacityUnit=r?r[2].trim():'';
-  r=m(/Refrigerant\s*[:;]?\s*([^\n]+)/i); out.refrigerant=r?r[1].trim():'';
-  r=m(/Installation\s*Type\s*[:;]?\s*([^\n]+)/i); out.installType=r?r[1].trim():'';
-  r=m(/Power\s*Input\s*\(?W\)?\s*[:;]?\s*([\d.,]+)/i); out.power=r?num(r[1]):'';
-  r=fix0(all).match(/C\s*N\s*[:;]?\s*([A-Z]{2,4})\s*-?\s*(\d{3,4})\s*-?\s*(\d{4,7})/i); out.cn=r?`${r[1].toUpperCase()}-${r[2]}-${r[3]}`:'';
-  // rating: big number near "Efficiency Rating/Factor"
-  out.rating='';
-  const i=L.findIndex(x=>/Efficiency\s*(Rating|Factor|Value|Ratio|Index)|Energy\s*Efficiency/i.test(x));
-  out.ratingLabel='';if(i>=0){const lm=L[i].match(/Energy\s*Efficiency\s*(Rating|Factor|Value|Ratio|Index)/i);out.ratingLabel=lm?'Energy Efficiency '+lm[1][0].toUpperCase()+lm[1].slice(1).toLowerCase():'Energy Efficiency Rating'}
-  if(i>=0){
-    for(let k=i;k<Math.min(i+4,L.length);k++){
-      let s=L[k]; if(k===i) s=s.split(/[:;]/).slice(1).join(' ');
-      s=s.split(/under|stand/i)[0];
-      s=fix0(s).replace(/,/g,'.');
-      let d=s.replace(/[^\d.]/g,'');
-      if(!/\d/.test(d)) continue;
-      let v;
-      if(d.includes('.')) v=parseFloat(d);
-      else if(d.length>=2) v=parseFloat(d[0]+'.'+d.slice(1,3));
-      else v=parseFloat(d);
-      if(v>0&&v<40){out.rating=+v.toFixed(2);break;}
-    }
-  }
-  return out;
-}
-
 let STORES=[],CUR=null,RTYPE='TS',SCANNED=[],LAST={};
 let qrText='',photoData='';
 if(TEST_MODE) $('modeTag').innerHTML='<span class="mode">TEST MODE</span>';
@@ -249,7 +211,8 @@ function showBlock(title,msg,editP){$('result').style.display='none';status('','
   if(navigator.vibrate) navigator.vibrate([80,60,80])}
 function showDup(d,e){const dt=d.timestamp?new Date(d.timestamp).toLocaleString('en-PH',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
   showBlock('⛔ Na-scan na ang model na ito sa store na ito',esc([d.brand,d.model].filter(Boolean).join(' '))+'<br>Na-scan na ni '+esc(d.respondentName||d.ts||'—')+(dt?' ('+dt+')':'')+'.<br>Puwede itong i-scan sa ibang store, pero hindi na ulit dito. Kunan na ang ibang model.',e)}
-function wrongYear(y,e){showBlock('⛔ Hindi '+REQUIRED_YEAR+' ang Issuance Year: '+esc(y),'Issuance Year '+REQUIRED_YEAR+' lang ang tinatanggap.<br>Kung mali ang basa ng taon, kunan ulit nang mas malinaw o i-edit.',e)}
+function wrongYear(y,e,sure){showBlock('⛔ Hindi '+REQUIRED_YEAR+' ang Issuance Year: '+esc(y),'Issuance Year '+REQUIRED_YEAR+' lang ang tinatanggap.'+(sure?'<br>Malinaw na nabasa ang taon sa label kaya hindi ito puwedeng i-submit. Kunan na ang ibang model.':'<br>Kung mali ang basa ng taon, kunan ulit nang mas malinaw o i-edit.'),sure?null:e)}
+function notAircon(k){showBlock('⛔ Air Conditioner lang ang tinatanggap','Ang nasa picture ay <b>'+esc(k)+'</b>. Hindi kasama ang TV, refrigerator, washing machine at iba pa. Kunan ang Energy Label ng aircon.')}
 function notTarget(b,e){showBlock('⛔ Hindi target brand: '+esc(b),'Kinukuha lang: '+TARGET_BRANDS.join(', ')+'.<br>Kung mali ang basa ng brand, kunan ulit o i-edit.',e)}
 
 async function checkDup(model,qr,cn){
@@ -258,87 +221,6 @@ async function checkDup(model,qr,cn){
   const j=await apiPost({action:'check',storeId:CUR.id,model,qr,cn});return j.ok?j.duplicate:null}
 
 function loadImg(f){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=r.result};r.readAsDataURL(f)})}
-function canvasOf(img,maxW){const s=Math.min(1,maxW/img.naturalWidth);const c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*s);c.height=Math.round(img.naturalHeight*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c}
-function readQR(img){for(const w of [1000,1500,700]){const c=canvasOf(img,w),d=c.getContext('2d').getImageData(0,0,c.width,c.height);const q=jsQR(d.data,d.width,d.height,{inversionAttempts:'attemptBoth'});if(q&&q.data) return q.data}return ''}
-/* ---------- Image helpers (walang ctx.filter para gumana rin sa iPhone) ---------- */
-function scaled(img,W){const iw=img.naturalWidth||img.width,ih=img.naturalHeight||img.height,s=W/iw,c=document.createElement('canvas');c.width=Math.round(iw*s);c.height=Math.round(ih*s);
-  const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(img,0,0,c.width,c.height);return c}
-function channelCanvas(src,mode){ // mode 'gray' | 'blue'
-  const w=src.width,h=src.height,d=src.getContext('2d').getImageData(0,0,w,h),p=d.data;let mn=255,mx=0;const v=new Uint8ClampedArray(w*h);
-  for(let i=0,j=0;i<p.length;i+=4,j++){const t=mode==='blue'?p[i+2]:(0.299*p[i]+0.587*p[i+1]+0.114*p[i+2]);v[j]=t;if(t<mn)mn=t;if(t>mx)mx=t}
-  const k=mx>mn?255/(mx-mn):1;for(let i=0,j=0;i<p.length;i+=4,j++){const t=(v[j]-mn)*k;p[i]=p[i+1]=p[i+2]=t;p[i+3]=255}
-  const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').putImageData(d,0,0);c._gray=v.map((t)=>(t-mn)*k);c._w=w;c._h=h;return c}
-function otsu(a){const hst=new Array(256).fill(0);for(const v of a)hst[v|0]++;let sum=0;for(let i=0;i<256;i++)sum+=i*hst[i];
-  let sB=0,wB=0,best=0,th=127;for(let t=0;t<256;t++){wB+=hst[t];if(!wB)continue;const wF=a.length-wB;if(!wF)break;sB+=t*hst[t];const mB=sB/wB,mF=(sum-sB)/wF,b=wB*wF*(mB-mF)*(mB-mF);if(b>best){best=b;th=t}}return th}
-function binCrop(gray,W,x0,y0,x1,y1){ // otsu + dark text on white + white padding
-  x0=Math.max(0,x0|0);y0=Math.max(0,y0|0);x1=Math.min(W,x1|0);const H=gray.length/W;y1=Math.min(H,y1|0);const w=x1-x0,h=y1-y0;if(w<20||h<20)return null;
-  const a=new Uint8ClampedArray(w*h);for(let y=0;y<h;y++)for(let x=0;x<w;x++)a[y*w+x]=gray[(y0+y)*W+x0+x];
-  const t=otsu(a);let dark=0;for(const v of a)if(v<=t)dark++;const inv=dark>a.length/2; // mas marami ang dark = dark background
-  const P=30,c=document.createElement('canvas');c.width=w+P*2;c.height=h+P*2;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
-  const d=x.getImageData(P,P,w,h);for(let i=0;i<a.length;i++){let on=a[i]>t;if(inv)on=!on;const v=on?255:0;d.data[i*4]=d.data[i*4+1]=d.data[i*4+2]=v;d.data[i*4+3]=255}
-  x.putImageData(d,P,P);return c}
-function toRating(t){let d=String(t||'').replace(/,/g,'.').replace(/[^\d.]/g,'');if(!d)return '';
-  let v;if(/^\d{1,2}\.\d{1,2}$/.test(d))v=parseFloat(d);else{d=d.replace(/\./g,'');if(d.length<2)return '';v=parseFloat(d[0]+'.'+d.slice(1,3))}
-  return v>=0.5&&v<=40?+v.toFixed(2):''}
-function wordsOf(data){if(data.words&&data.words.length)return data.words;const out=[];(data.blocks||[]).forEach(b=>(b.paragraphs||[]).forEach(p=>(p.lines||[]).forEach(l=>(l.words||[]).forEach(w=>out.push(w)))));return out}
-async function readNumber(w,canvas){if(!canvas)return '';
-  await w.setParameters({tessedit_char_whitelist:'0123456789.',tessedit_pageseg_mode:'7'});
-  try{return toRating((await w.recognize(canvas)).data.text)}finally{await w.setParameters({tessedit_char_whitelist:'',tessedit_pageseg_mode:'3'})}}
-// 1) hanapin ang "under standard test conditions" — nasa kanan ng malaking numero
-function anchorCrop(words,grayC){
-  const off={under:0,standard:150,test:370,conditions:470};
-  for(const wd of words){const t=String(wd.text||'').toLowerCase().replace(/[^a-z]/g,'');if(!(t in off))continue;
-    const b=wd.bbox,h=b.y1-b.y0;if(h<8)continue;const left=b.x0-off[t]*h/49;
-    return binCrop(grayC._gray,grayC._w,0,b.y0-h*5,left,b.y0+h*1.6)}
-  return null}
-// 2) backup: hanapin ang malalaking dilaw na numero
-function blobCrop(img){
-  const c=scaled(img,1200),W=c.width,H=c.height,p=c.getContext('2d').getImageData(0,0,W,H).data,m=new Uint8Array(W*H);
-  for(let i=0,j=0;j<m.length;i+=4,j++){const r=p[i],g=p[i+1],b=p[i+2];m[j]=(r>140&&g>140&&b<120&&r-b>70)?1:0}
-  const lab=new Int32Array(W*H),comps=[],st=[];let n=0;
-  for(let s=0;s<m.length;s++){if(!m[s]||lab[s])continue;n++;let x0=1e9,y0=1e9,x1=-1,y1=-1,a=0;st.push(s);lab[s]=n;
-    while(st.length){const q=st.pop(),x=q%W,y=(q/W)|0;a++;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
-      for(const nb of [q-1,q+1,q-W,q+W,q-W-1,q-W+1,q+W-1,q+W+1]){if(nb<0||nb>=m.length||!m[nb]||lab[nb])continue;if(Math.abs((nb%W)-x)>1)continue;lab[nb]=n;st.push(nb)}}
-    comps.push({x0,y0,x1,y1,w:x1-x0+1,h:y1-y0+1,a})}
-  const cand=comps.filter(c=>c.h>H*0.03&&c.h/c.w>1.1&&c.h/c.w<3.2&&c.a>0.15*c.w*c.h&&c.y0<H*0.6);if(!cand.length)return null;
-  const mh=Math.max(...cand.map(c=>c.h));let dig=cand.filter(c=>c.h>0.75*mh);const base=dig.reduce((a,b)=>b.h>a.h?b:a),by=base.y1;
-  dig=dig.filter(c=>Math.abs(c.y1-by)<mh*0.25);
-  const X0=Math.min(...dig.map(c=>c.x0)),X1=Math.max(...dig.map(c=>c.x1)),Y0=Math.min(...dig.map(c=>c.y0)),Y1=Math.max(...dig.map(c=>c.y1)),pad=mh*0.3;
-  const g=new Uint8ClampedArray(W*H);for(let j=0;j<g.length;j++)g[j]=m[j]?0:255; // dilaw = itim na text
-  return binCrop(g,W,X0-pad,Y0-pad,X1+pad*2,Y1+pad)}
-/* Hanapin ang mismong label sa picture (asul na itaas + dilaw na ibaba) para iyon lang ang basahin */
-function labelCanvas(img,W){
-  const sm=scaled(img,400),w=sm.width,h=sm.height,p=sm.getContext('2d').getImageData(0,0,w,h).data,xs=[],ys=[];
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4,r=p[i],g=p[i+1],b=p[i+2];
-    if((b>110&&r<90&&g<100&&b-r>50)||(r>150&&g>150&&b<120)){xs.push(x);ys.push(y)}}
-  const iw=img.naturalWidth||img.width,ih=img.naturalHeight||img.height;let sx=0,sy=0,sw=iw,sh=ih;
-  if(xs.length>500){xs.sort((a,b)=>a-b);ys.sort((a,b)=>a-b);const q=(a,f)=>a[Math.floor((a.length-1)*f)],k=iw/w,pad=8;
-    const x0=Math.max(0,(q(xs,.005)-pad)*k),x1=Math.min(iw,(q(xs,.995)+pad)*k),y0=Math.max(0,(q(ys,.005)-pad)*k),y1=Math.min(ih,(q(ys,.995)+pad)*k);
-    if(x1-x0>iw*0.25&&y1-y0>ih*0.2){sx=x0;sy=y0;sw=x1-x0;sh=y1-y0}}
-  const c=document.createElement('canvas'),s=W/sw;c.width=Math.round(sw*s);c.height=Math.round(sh*s);
-  const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(img,sx,sy,sw,sh,0,0,c.width,c.height);return c}
-async function analyze(img,onProg){
-  const col=labelCanvas(img,1400),grayC=channelCanvas(col,'gray'),blueC=channelCanvas(col,'blue');
-  const [wA,wB]=await getWorkers();prog={a:0,b:0};progCb=onProg;
-  const [r1,r2]=await Promise.all([wA.recognize(grayC),wB.recognize(blueC)]);progCb=null;const w=wA;
-  const a=parseLabel(r1.data.text),b=parseLabel(r2.data.text),p={};
-  for(const k of new Set([...Object.keys(a),...Object.keys(b)])) p[k]=(a[k]!==''&&a[k]!=null)?a[k]:b[k];
-  // piliin ang mas malinis na model (kaunting kakaibang simbolo, tamang haba)
-  const bad=m=>m?(String(m).match(/[^A-Z0-9\/\-]/g)||[]).length*3+Math.abs(String(m).replace(/[^A-Z0-9]/g,'').length-14)*0.2:99;
-  window._models=[a.model,b.model];
-  p.model=[b.model,a.model].filter(Boolean).sort((x,y)=>bad(x)-bad(y))[0]||'';
-  p.model=String(p.model).replace(/[^A-Z0-9\/\-.+]/g,'');
-  let rt='';const crops=[anchorCrop(wordsOf(r1.data),grayC),anchorCrop(wordsOf(r2.data),grayC),blobCrop(col)];
-  window._crops=crops.filter(Boolean).map(c=>c.toDataURL());
-  for(const c of crops){rt=await readNumber(w,c);if(rt!=='')break}
-  p.rating=rt!==''?rt:(a.rating!==''?a.rating:b.rating);
-  if(!p.category){const t=(r1.data.text+' '+r2.data.text);p.category=/Cooling\s*Capacity|Refrigerant|Installation/i.test(t)?'Air Conditioner':/Luminous|Screen|Standby/i.test(t)?'Television':/Fresh\s*Food|Freezer|Storage\s*Volume/i.test(t)?'Refrigerator':/Wash/i.test(t)?'Washing Machine':''}
-  return p}
-let workers=null,prog={a:0,b:0},progCb=null;
-function getWorkers(){
-  if(!workers){const mk=k=>Tesseract.createWorker('eng',1,{logger:m=>{if(m.status==='recognizing text'&&progCb){prog[k]=m.progress;progCb(Math.round((prog.a+prog.b)/2*100))}}});
-    workers=Promise.all([mk('a'),mk('b')]).catch(e=>{workers=null;throw e})}
-  return workers}
 // i-preload ang OCR habang nagfi-fill-up ang TS
 setTimeout(()=>{if(window.Tesseract) getWorkers().catch(()=>{})},800);
 
@@ -346,7 +228,7 @@ setTimeout(()=>{if(window.Tesseract) getWorkers().catch(()=>{})},800);
    pero puwede pa ring kumuha ng picture kapag pinayagan sila. ---------- */
 const NOPHOTO=/(^|[^A-Z])(SM|STAR)[\s_-]*APPLIANCE/i;
 const noPhoto=s=>!!s&&NOPHOTO.test(s.name);
-let MODE='Scan';
+let MODE='Scan',OCR={};
 function applyMode(){
   const np=noPhoto(CUR),sb=$('scanBtn'),mb=$('manualBtn');
   $('manualNote').style.display=np?'block':'none';
@@ -357,7 +239,7 @@ function applyMode(){
 }
 $('manualBtn').onclick=()=>{
   if(!needInfo()) return;
-  hideResult();MODE='Manual';qrText=photoData='';$('preview').style.display='none';
+  hideResult();MODE='Manual';OCR={};qrText=photoData='';$('preview').style.display='none';
   fill({},'');
   status('✍️ Manual entry: tingnan ang DOE label at i-type ang EER, brand, model at Issuance Year (2026 lang).','info');
   $('rating').focus();
@@ -369,26 +251,40 @@ $('cam').onchange=async e=>{
   const img=await loadImg(f);$('preview').src=img.src;$('preview').style.display='block';
   $('scanBtn').disabled=true;
   status('<span class="spin"></span>Inihahanda ang label…','info');
-  qrText=readQR(img);photoData=canvasOf(img,1100).toDataURL('image/jpeg',.72);
+  // QR at photo: ginagawa habang nagbabasa ang OCR (sabay, mas mabilis)
+  qrText=photoData='';const sideWork=()=>{qrText=readQR(img);photoData=canvasOf(img,1100).toDataURL('image/jpeg',.72);return qrText};
   let p={};
-  try{p=await analyze(img,pc=>status('<span class="spin"></span>Binabasa ang label… '+pc+'%','info'))}
-  catch(err){status('❌ Hindi mabasa ang text ('+esc(err.message)+'). I-type na lang ang details.','err')}
+  try{p=await analyze(img,pc=>status('<span class="spin"></span>Binabasa ang label… '+pc+'%','info'),sideWork)}
+  catch(err){if(!photoData)try{sideWork()}catch(e2){}status('❌ Hindi mabasa ang text ('+esc(err.message)+'). I-type na lang ang details.','err')}
   $('scanBtn').disabled=false;$('scanBtn').textContent='📷 Kunan ulit / Susunod na label';
+  OCR={rating:p.rating,sure:!!p.ratingSure,year:p.year||'',yearSure:!!p.yearSure,kind:p.kind||''};
+  if(p.kind&&p.kind!=='Air Conditioner'){notAircon(p.kind);return}
   const br=canonBrand(p.brand),ed={p,br};
   if(p.brand&&!TARGET_BRANDS.includes(br)){notTarget(br,ed);return}
-  if(p.year&&p.year!==REQUIRED_YEAR){wrongYear(p.year,ed);return}
+  if(p.year&&p.year!==REQUIRED_YEAR){wrongYear(p.year,ed,p.yearSure);return}
   const dup=await checkDup(p.model,qrText,p.cn);
   if(dup){showDup(dup,ed);return}
   fill(p,br);
   const miss=[!p.rating&&'EER',!br&&'brand',!p.model&&'model',!p.year&&'Issuance Year'].filter(Boolean);
   if(miss.length) status('⚠️ Hindi nabasa: '+miss.join(', ')+'. I-type o kunan ulit nang mas malapit.','warn');
+  else if(!p.ratingSure) status('⚠️ I-check ang EER — ikumpara sa larawan ng numero sa ilalim nito, tapos Submit.','warn');
   else status('✅ Nabasa. I-check at i-edit kung may mali, tapos Submit.','ok');
 };
 function fill(p,br){
   $('rating').value=p.rating!==''&&p.rating!=null?(+p.rating).toFixed(2):'';
   $('ratingLbl').textContent=p.ratingLabel||'Energy Efficiency Rating';
   $('brand').value=TARGET_BRANDS.includes(br)?br:'';
-  ['category','model','year','refrigerant','installType','cn'].forEach(k=>$(k).value=p[k]??'');
+  ['model','year','refrigerant','installType','cn'].forEach(k=>$(k).value=p[k]??'');
+  $('category').value='Air Conditioner';
+  // Taon: kapag malinaw na nabasa sa label, hindi na puwedeng palitan
+  $('year').readOnly=MODE==='Scan'&&!!p.yearSure&&p.year===REQUIRED_YEAR;
+  // EER: ipakita ang mismong numero na nabasa sa picture para maikumpara
+  const sure=MODE!=='Scan'||!!p.ratingSure;
+  $('rating').closest('.hero').classList.toggle('warn',MODE==='Scan'&&(!sure||!p.rating));
+  $('rateHint').textContent=MODE!=='Scan'?'I-type ang malaking numero sa label (hal. 5.36)':sure?'Nabasa sa label — tingnan kung tugma':'Hindi sigurado — ikumpara sa larawan sa ibaba';
+  const rv=$('rateView');
+  if(MODE==='Scan'&&p.ratingView){rv.innerHTML='<img alt=""><small>Ito ang numerong nabasa sa label</small>';rv.querySelector('img').src=p.ratingView.toDataURL('image/jpeg',.8);rv.style.display='block'}
+  else{rv.innerHTML='';rv.style.display='none'}
   ['kwh','capacity','power'].forEach(k=>$(k).value=p[k]!==''&&p[k]!=null&&!isNaN(p[k])?(+p[k]).toFixed(2):'');
   $('capUnit').textContent=p.capacityUnit||'kW';
   $('qrline').innerHTML=MODE==='Manual'?'Manual entry — walang picture':qrText?'QR: <a href="'+esc(qrText)+'" target="_blank" rel="noopener">DOE link ✓</a>':'QR: hindi nabasa (ok lang)';
@@ -402,19 +298,24 @@ $('submitBtn').onclick=async()=>{
   if(!needInfo()) return;const v=k=>$(k).value.trim();
   for(const k of ['rating','brand','model','year']) if(!v(k)){$(k).focus();status('Pakilagay ang '+({rating:'EER rating',brand:'Brand',model:'Model',year:'Issuance Year'})[k]+'.','err');return}
   if(isNaN(parseFloat(v('rating')))){$('rating').focus();status('Numero lang ang EER rating.','err');return}
+  const er=parseFloat(v('rating').replace(',','.'));
+  if(!/^\d[.,]\d{1,2}$/.test(v('rating'))||er<1||er>=10){$('rating').focus();status('⛔ Ang EER ng aircon ay isang digit, tuldok, at 2 decimal — hal. <b>5.36</b>. Tingnan ulit ang malaking numero sa label.','err');return}
+  if(v('category')!=='Air Conditioner'){status('⛔ Air Conditioner lang ang tinatanggap.','err');return}
   if(v('year')!==REQUIRED_YEAR){$('year').focus();status('⛔ Issuance Year '+REQUIRED_YEAR+' lang ang tinatanggap (nakalagay: '+esc(v('year'))+'). Kung hindi '+REQUIRED_YEAR+' ang nasa label, huwag nang i-submit.','err');return}
   const key=[CUR.id,nk(v('model')),v('rating')].join('|');
   if(!LAST.key||LAST.key!==key) LAST={key,id:'ELS-'+Date.now().toString(36).toUpperCase()+Math.random().toString(36).slice(2,5).toUpperCase()};
   const rec={id:LAST.id,timestamp:new Date().toISOString(),storeId:CUR.id,store:CUR.name,region:CUR.region,ts:CUR.ts,agency:CUR.agency,area:'',
     respondentType:RTYPE,respondentName:respondent(),entryMode:MODE,
-    brand:v('brand'),model:v('model').toUpperCase(),category:v('category'),rating:parseFloat(v('rating')),ratingLabel:$('ratingLbl').textContent,kwh:v('kwh'),capacity:v('capacity'),capacityUnit:$('capUnit').textContent,
+    ocrRead:MODE==='Scan'?['EER '+(OCR.rating!==''&&OCR.rating!=null?(+OCR.rating).toFixed(2):'?')+(OCR.sure?' sure':' check'),'Year '+(OCR.year||'?')+(OCR.yearSure?' sure':''),(+OCR.rating).toFixed(2)!==er.toFixed(2)?'EER pinalitan':''].filter(Boolean).join(' · '):'',
+    brand:v('brand'),model:v('model').toUpperCase(),category:'Air Conditioner',rating:er,ratingLabel:$('ratingLbl').textContent,kwh:v('kwh'),capacity:v('capacity'),capacityUnit:$('capUnit').textContent,
     power:v('power'),refrigerant:v('refrigerant'),installType:v('installType'),year:v('year'),cn:v('cn').toUpperCase(),qrLink:qrText,remarks:v('remarks')};
   const b=$('submitBtn');b.disabled=true;b.textContent='Sending…';
   try{
     const j=await apiPost({action:'submit',record:rec,photo:photoData});
     if(j.code==='duplicate') showDup(j.duplicate);
     else if(j.code==='not_target') notTarget(rec.brand);
-    else if(j.code==='wrong_year') wrongYear(rec.year);
+    else if(j.code==='wrong_year') wrongYear(rec.year+(j.error&&/QR\/CN/.test(j.error)?' (ayon sa QR/CN ng label)':''),null,true);
+    else if(j.code==='not_aircon') notAircon('hindi aircon');
     else if(!j.ok) throw new Error(j.error||'Server error');
     else{status('✅ Submitted: <b>'+esc(rec.brand+' '+rec.model)+'</b> · '+rec.rating.toFixed(2)+' · '+esc(CUR.name)+(MODE==='Manual'?' (manual). Ilagay na ang susunod.':'. Kunan na ang susunod.'),'ok');
       SCANNED.push([rec.brand,rec.model,rec.rating,rec.respondentName,rec.timestamp]);const all=mem.get('scanned')||{};all[CUR.id]=SCANNED;mem.set('scanned',all);showScanned();

@@ -90,6 +90,7 @@ a{color:var(--blue)}
     <button data-t="scans">📋 Scans<span class="c" id="cScans"></span></button>
     <button data-t="models">📊 By Model</button>
     <button data-t="stores">🏬 Stores<span class="c" id="cStores"></span></button>
+    <button data-t="check">⚠️ I-check<span class="c" id="cCheck"></span></button>
   </div>
   <div id="view"></div>
 </main>
@@ -113,7 +114,13 @@ async function load(){
     REC=(j.records||[]).map(r=>{r.rating=parseFloat(r.rating);r.brand=String(r.brand||'').toUpperCase();r.model=String(r.model||'').toUpperCase();
       const s=(r.storeId&&byId[String(r.storeId)])||byName[nk(r.store)]||null;r.S=s;r.sid=s?s.id:'';
       r.R=s?s.region:String(r.region||'').toUpperCase();r.T=s?s.ts:String(r.ts||'').toUpperCase();r.A=s?s.agency:String(r.agency||'');
-      if(s){s.scans++;if(String(r.timestamp)>s.last)s.last=String(r.timestamp)}return r});
+      // Mga problema: hindi aircon / hindi 2026 / mali ang EER = hindi binibilang. "I-check" = ipinapakita lang.
+      const code=(String(r.cn||'')+' '+String(r.qrLink||'')).toUpperCase(),cy=code.match(/[A-Z]{2,5}-\d{3,4}-(20\d\d)-\d{3,7}/);
+      const nonAc=/REFRI|TELE|\bTV\b|WASH|FREEZ/i.test(r.category||'')||/(?:^|[\/:\s-])(REFF?|TVS?|CWM|CMW|WM)(?=-\d)/.test(code);
+      r.bad=[nonAc&&'Hindi aircon',(String(r.year)!==REQUIRED_YEAR||(cy&&cy[1]!==REQUIRED_YEAR))&&'Hindi '+REQUIRED_YEAR,(isNaN(r.rating)||r.rating<1||r.rating>=10)&&'Mali ang EER'].filter(Boolean);
+      r.soft=[/check/.test(r.ocrRead||'')&&'EER hindi sigurado',/pinalitan/.test(r.ocrRead||'')&&'EER binago ng user'].filter(Boolean);
+      r.X=r.bad.length>0;
+      if(s&&!r.X){s.scans++;if(String(r.timestamp)>s.last)s.last=String(r.timestamp)}return r});
     $('updated').textContent='Updated '+new Date().toLocaleString('en-PH')+' · '+REC.length+' scans · '+STORES.filter(s=>s.status==='ACTIVE').length+' active stores';
     fillFilters();render();
   }catch(e){$('updated').textContent='Error loading: '+e.message}
@@ -129,7 +136,7 @@ function fillFilters(){
 }
 const F=()=>({a:$('fAgency').value,r:$('fRegion').value,t:$('fTs').value,q:$('q').value.trim().toLowerCase()});
 function fStores(all){const f=F();return STORES.filter(s=>(all||s.status==='ACTIVE')&&(!f.a||s.agency===f.a)&&(!f.r||s.region===f.r)&&(!f.t||s.ts===f.t)&&(!f.q||[s.id,s.name,s.ts,s.region,s.agency].join(' ').toLowerCase().includes(f.q)))}
-function fRec(){const f=F();return REC.filter(r=>(!f.a||r.A===f.a)&&(!f.r||r.R===f.r)&&(!f.t||r.T===f.t)&&(!f.q||[r.model,r.brand,r.store,r.sid,r.T,r.R,r.A,r.cn,r.respondentName].join(' ').toLowerCase().includes(f.q)))}
+function fRec(withBad){const f=F();return REC.filter(r=>(withBad||!r.X)&&(!f.a||r.A===f.a)&&(!f.r||r.R===f.r)&&(!f.t||r.T===f.t)&&(!f.q||[r.model,r.brand,r.store,r.sid,r.T,r.R,r.A,r.cn,r.respondentName].join(' ').toLowerCase().includes(f.q)))}
 function groupBy(list,key){const m={};list.forEach(x=>{const k=key(x);(m[k]=m[k]||[]).push(x)});return m}
 function achRows(level){ // level: 'agency' | 'region' | 'ts'
   const st=fStores(),rec=fRec(),k=s=>level==='agency'?s.agency||'(NO AGENCY)':level==='region'?s.region:s.ts,kr=r=>level==='agency'?r.A||'(NO AGENCY)':level==='region'?r.R:r.T,out={};
@@ -149,7 +156,8 @@ function render(){
   const models=new Set(rec.map(r=>r.brand+'|'+r.model));$('kModels').textContent=models.size;$('kBrands').textContent=new Set(rec.map(r=>r.brand)).size+' brands';
   const allTs=new Set(st.map(s=>s.ts)),onTs=new Set(st.filter(s=>s.scans).map(s=>s.ts));$('kTs').textContent=onTs.size+' / '+allTs.size;$('kTsS').textContent='TS na may store na may scan';
   $('cNone').textContent='('+(st.length-scanned)+')';$('cScans').textContent='('+rec.length+')';$('cStores').textContent='('+fStores(true).length+')';
-  ({ach:vAch,none:vNone,scans:vScans,models:vModels,stores:vStores})[tab]();
+  $('cCheck').textContent='('+fRec(true).filter(r=>r.X||r.soft.length).length+')';
+  ({ach:vAch,none:vNone,scans:vScans,models:vModels,stores:vStores,check:vCheck})[tab]();
 }
 /* sortable table: cols = [key,label,cellFn?,cls?] */
 function table(id,rows,cols,opt={}){
@@ -194,6 +202,14 @@ function vScans(){
   $('view').innerHTML=`<div class="card"><h2>All scans · ${rows.length}</h2>${table('scans',rows,cols,{click:1,sort:{k:'timestamp',d:-1}})}</div>`;
   wire('scans',rows,detail);
 }
+function vCheck(){
+  const rows=fRec(true).filter(r=>r.X||r.soft.length).map(r=>({...r,_why:r.bad.concat(r.soft).join(', '),_hard:r.X?1:0}));
+  const cols=[['_img','',r=>thumb(r)],['_why','Problema',r=>r.bad.map(x=>`<span class="cl">${esc(x)}</span>`).concat(r.soft.map(x=>`<span class="ob">${esc(x)}</span>`)).join(' ')],['rating','EER',r=>isNaN(r.rating)?'–':`<span class="eer">${fmt(r.rating)}</span>`],['ocrRead','Nabasa sa picture',r=>esc(r.ocrRead||'–')],['year','Year'],['category','Type'],['brand','Brand'],['model','Model',r=>`<b>${esc(r.model||'')}</b>`],['store','Store'],['T','TS'],['timestamp','Date',r=>dt(r.timestamp)]];
+  $('view').innerHTML=`<div class="card"><h2>Kailangang i-check · ${rows.length}</h2>
+    <p class="note"><span class="cl">Pula</span> = <b>hindi binibilang</b> sa achievement at Excel (hindi aircon, hindi ${REQUIRED_YEAR}, o mali ang EER — dapat 1 digit bago ang tuldok, hal. 5.36). <span class="ob">Dilaw</span> = binibilang pero tingnan ang picture (hindi sigurado ang nabasang EER, o binago ng user). I-click ang row → tingnan ang picture → ✏️ Edit o 🗑 Delete.${adminKey?'':' Mag-login bilang Admin para mag-edit.'}</p>
+    ${table('check',rows,cols,{click:1,sort:{k:'_hard',d:-1},empty:'🎉 Walang kailangang i-check.'})}</div>`;
+  wire('check',rows,r=>detail(REC.find(x=>x.id===r.id)||r));
+}
 function thumb(r){const u=r.photoUrl;return u?`<img class="thumb" src="${esc(u)}" loading="lazy" onerror="this.outerHTML='<span class=tag>view</span>'">`:'<span class="tag">view</span>'}
 function vModels(){
   const rows=fRec(),m={};
@@ -228,7 +244,7 @@ function vStores(){
 function detail(r){
   $('mbox').style.gridTemplateColumns='';
   const det=[['Rating',fmt(r.rating)+(r.ratingLabel?' ('+r.ratingLabel+')':'')],['Brand',r.brand],['Model',r.model],['Product Type',r.category],['Monthly kWh',r.kwh],['Capacity',r.capacity?r.capacity+' '+(r.capacityUnit||''):''],['Power Input',r.power?r.power+' W':''],['Refrigerant',r.refrigerant],['Installation',r.installType],['Issuance Year',r.year],['CN',r.cn],
-    ['Store',(r.store||'')+(r.sid?' (ID '+r.sid+')':' — hindi tugma sa store list')],['Region',r.R],['TS',r.T],['Agency',r.A],['Scanned by',(r.respondentName||r.ts||'')+(r.respondentType?' · '+r.respondentType:'')],['Entry',r.entryMode==='Manual'?'Manual entry (walang picture)':r.entryMode||'Scan'],['Scanned',dt(r.timestamp)],['Remarks',r.remarks]];
+    ['Store',(r.store||'')+(r.sid?' (ID '+r.sid+')':' — hindi tugma sa store list')],['Region',r.R],['TS',r.T],['Agency',r.A],['Scanned by',(r.respondentName||r.ts||'')+(r.respondentType?' · '+r.respondentType:'')],['Entry',r.entryMode==='Manual'?'Manual entry (walang picture)':r.entryMode||'Scan'],['Nabasa sa picture',r.ocrRead],['Problema',(r.bad||[]).concat(r.soft||[]).join(', ')],['Scanned',dt(r.timestamp)],['Remarks',r.remarks]];
   const pic=r.photoUrl?String(r.photoUrl).replace(/sz=w\d+/,'sz=w1200'):'';
   $('mbox').innerHTML=`<div>${pic?`<img src="${esc(pic)}">`:'<div class="empty">No image</div>'}</div>
     <div><dl>${det.filter(x=>x[1]!==''&&x[1]!=null&&x[1]!=='–').map(([a,b])=>`<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl>
@@ -342,7 +358,7 @@ async function exportXlsx(only){
   add('Stores Without Scan',noneRows);
   if(!only){
     add('Store Coverage',[['Store ID','Store Name','Region','TS','Agency','Type','Status','Scans','Last Scan','Note']].concat(fStores(true).map(s=>[s.id,s.name,s.region,s.ts,s.agency,s.outbase?'Outbase':'Regular',s.status,s.scans,s.last?new Date(s.last).toLocaleString('en-PH'):'',s.note])));
-    const keys=[['timestamp','Date'],['A','Agency'],['R','Region'],['T','TS'],['sid','Store ID'],['store','Store'],['respondentType','Scanned By Type'],['respondentName','Scanned By'],['entryMode','Entry (Scan / Manual)'],['brand','Brand'],['model','Model'],['category','Product Type'],['ratingLabel','Rating Label'],['rating','Rating'],['kwh','Monthly kWh'],['capacity','Capacity'],['capacityUnit','Capacity Unit'],['power','Power Input (W)'],['refrigerant','Refrigerant'],['installType','Installation Type'],['year','Issuance Year'],['cn','CN'],['qrLink','DOE QR Link'],['remarks','Remarks'],['photoUrl','Photo'],['id','Scan ID']];
+    const keys=[['timestamp','Date'],['A','Agency'],['R','Region'],['T','TS'],['sid','Store ID'],['store','Store'],['respondentType','Scanned By Type'],['respondentName','Scanned By'],['entryMode','Entry (Scan / Manual)'],['ocrRead','Nabasa sa picture'],['brand','Brand'],['model','Model'],['category','Product Type'],['ratingLabel','Rating Label'],['rating','Rating'],['kwh','Monthly kWh'],['capacity','Capacity'],['capacityUnit','Capacity Unit'],['power','Power Input (W)'],['refrigerant','Refrigerant'],['installType','Installation Type'],['year','Issuance Year'],['cn','CN'],['qrLink','DOE QR Link'],['remarks','Remarks'],['photoUrl','Photo'],['id','Scan ID']];
     add('Scans',[keys.map(k=>k[1])].concat(fRec().map(r=>keys.map(([k])=>k==='timestamp'?new Date(r[k]).toLocaleString('en-PH'):(k==='rating'&&isNaN(r[k]))?'':r[k]??''))));
   }
   const tag=[f.a,f.r,f.t].filter(Boolean).join('_').replace(/[^\w]+/g,'-');
