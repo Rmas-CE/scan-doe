@@ -8,6 +8,7 @@
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script src="config.js"></script>
 <script src="ocr.js"></script>
+<script src="eer-ref.js"></script>
 <style>
 :root{--navy:#0b1f4b;--blue:#1428a0;--bg:#f3f5f9;--line:#dde2ec;--ok:#0f8a4b;--warn:#b26a00;--err:#c0262d;--mut:#6b7385}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:#1b2233}
@@ -228,7 +229,11 @@ setTimeout(()=>{if(window.Tesseract) getWorkers().catch(()=>{})},800);
    pero puwede pa ring kumuha ng picture kapag pinayagan sila. ---------- */
 const NOPHOTO=/(^|[^A-Z])(SM|STAR)[\s_-]*APPLIANCE/i;
 const noPhoto=s=>!!s&&NOPHOTO.test(s.name);
-let MODE='Scan',OCR={};
+let MODE='Scan',OCR={},refOk='';
+// Beripikadong EER ng model (eer-ref.js) — galing sa mga picture na na-check na. '' kapag hindi pa kilala ang model.
+const refEER=m=>{const k=nk(m);if(typeof EER_REF==='undefined'||k.length<6)return '';if(EER_REF[k])return EER_REF[k];
+  if(k.length<9)return '';                              // kulang ang na-type na model (hal. 42CEP009308): gamitin kung iisa ang EER ng lahat ng tugma
+  const v=[...new Set(Object.keys(EER_REF).filter(x=>x.startsWith(k)).map(x=>EER_REF[x]))];return v.length===1?v[0]:''};
 function applyMode(){
   const np=noPhoto(CUR),sb=$('scanBtn'),mb=$('manualBtn');
   $('manualNote').style.display=np?'block':'none';
@@ -267,10 +272,14 @@ $('cam').onchange=async e=>{
   fill(p,br);
   const miss=[!p.rating&&'EER',!br&&'brand',!p.model&&'model',!p.year&&'Issuance Year'].filter(Boolean);
   if(miss.length) status('⚠️ Hindi nabasa: '+miss.join(', ')+'. I-type o kunan ulit nang mas malapit.','warn');
-  else if(!p.ratingSure) status('⚠️ I-check ang EER — ikumpara sa larawan ng numero sa ilalim nito, tapos Submit.','warn');
+  else if(!p.ratingSure||(refEER(p.model)&&+p.rating!==refEER(p.model))) status('⚠️ I-check ang EER — ikumpara sa larawan ng numero sa ilalim nito, tapos Submit.','warn');
   else status('✅ Nabasa. I-check at i-edit kung may mali, tapos Submit.','ok');
 };
 function fill(p,br){
+  refOk='';
+  // Kilala ang model pero iba ang nabasang EER → ilagay ang beripikadong EER (mas madalas itong tama) at paalalahanan ang user na ikumpara
+  const ref=MODE==='Scan'?refEER(p.model):'',refDiff=ref&&+p.rating!==ref;
+  if(refDiff) p={...p,rating:ref};
   $('rating').value=p.rating!==''&&p.rating!=null?(+p.rating).toFixed(2):'';
   $('ratingLbl').textContent=p.ratingLabel||'Energy Efficiency Rating';
   $('brand').value=TARGET_BRANDS.includes(br)?br:'';
@@ -280,8 +289,8 @@ function fill(p,br){
   $('year').readOnly=MODE==='Scan'&&!!p.yearSure&&p.year===REQUIRED_YEAR;
   // EER: ipakita ang mismong numero na nabasa sa picture para maikumpara
   const sure=MODE!=='Scan'||!!p.ratingSure;
-  $('rating').closest('.hero').classList.toggle('warn',MODE==='Scan'&&(!sure||!p.rating));
-  $('rateHint').textContent=MODE!=='Scan'?'I-type ang malaking numero sa label (hal. 5.36)':sure?'Nabasa sa label — tingnan kung tugma':'Hindi sigurado — ikumpara sa larawan sa ibaba';
+  $('rating').closest('.hero').classList.toggle('warn',MODE==='Scan'&&(!sure||!p.rating||!!refDiff));
+  $('rateHint').textContent=MODE!=='Scan'?'I-type ang malaking numero sa label (hal. 5.36)':refDiff?'Ang model na ito ay '+ref.toFixed(2)+' sa ibang scan — ikumpara sa larawan sa ibaba':sure?'Nabasa sa label — tingnan kung tugma':'Hindi sigurado — ikumpara sa larawan sa ibaba';
   const rv=$('rateView');
   if(MODE==='Scan'&&p.ratingView){rv.innerHTML='<img alt=""><small>Ito ang numerong nabasa sa label</small>';rv.querySelector('img').src=p.ratingView.toDataURL('image/jpeg',.8);rv.style.display='block'}
   else{rv.innerHTML='';rv.style.display='none'}
@@ -302,11 +311,20 @@ $('submitBtn').onclick=async()=>{
   if(!/^\d[.,]\d{1,2}$/.test(v('rating'))||er<1||er>=10){$('rating').focus();status('⛔ Ang EER ng aircon ay isang digit, tuldok, at 2 decimal — hal. <b>5.36</b>. Tingnan ulit ang malaking numero sa label.','err');return}
   if(v('category')!=='Air Conditioner'){status('⛔ Air Conditioner lang ang tinatanggap.','err');return}
   if(v('year')!==REQUIRED_YEAR){$('year').focus();status('⛔ Issuance Year '+REQUIRED_YEAR+' lang ang tinatanggap (nakalagay: '+esc(v('year'))+'). Kung hindi '+REQUIRED_YEAR+' ang nasa label, huwag nang i-submit.','err');return}
+  // Iba sa beripikadong EER ng model: kailangang kumpirmahin muna ng user
+  const ref=refEER(v('model')),okKey=nk(v('model'))+'|'+er;
+  if(ref&&er!==ref&&refOk!==okKey){
+    $('rating').closest('.hero').classList.add('warn');
+    status('⚠️ Ang <b>'+esc(v('model').toUpperCase())+'</b> ay <b>'+ref.toFixed(2)+'</b> sa ibang scan, pero <b>'+er.toFixed(2)+'</b> ang nakalagay. Tingnan ulit ang label.<br><button type="button" class="ghost" id="useRef">Gamitin ang '+ref.toFixed(2)+'</button> <button type="button" class="ghost" id="keepEer">'+er.toFixed(2)+' talaga ang nasa label</button>','warn');
+    $('status').scrollIntoView({behavior:'smooth',block:'center'});
+    $('useRef').onclick=()=>{$('rating').value=ref.toFixed(2);$('submitBtn').onclick()};
+    $('keepEer').onclick=()=>{refOk=okKey;$('submitBtn').onclick()};
+    return}
   const key=[CUR.id,nk(v('model')),v('rating')].join('|');
   if(!LAST.key||LAST.key!==key) LAST={key,id:'ELS-'+Date.now().toString(36).toUpperCase()+Math.random().toString(36).slice(2,5).toUpperCase()};
   const rec={id:LAST.id,timestamp:new Date().toISOString(),storeId:CUR.id,store:CUR.name,region:CUR.region,ts:CUR.ts,agency:CUR.agency,area:'',
     respondentType:RTYPE,respondentName:respondent(),entryMode:MODE,
-    ocrRead:MODE==='Scan'?['EER '+(OCR.rating!==''&&OCR.rating!=null?(+OCR.rating).toFixed(2):'?')+(OCR.sure?' sure':' check'),'Year '+(OCR.year||'?')+(OCR.yearSure?' sure':''),(+OCR.rating).toFixed(2)!==er.toFixed(2)?'EER pinalitan':''].filter(Boolean).join(' · '):'',
+    ocrRead:MODE==='Scan'?['EER '+(OCR.rating!==''&&OCR.rating!=null?(+OCR.rating).toFixed(2):'?')+(OCR.sure?' sure':' check'),'Year '+(OCR.year||'?')+(OCR.yearSure?' sure':''),(+OCR.rating).toFixed(2)!==er.toFixed(2)?'EER pinalitan':'',ref&&er!==ref?'iba sa ref '+ref.toFixed(2):''].filter(Boolean).join(' · '):'',
     brand:v('brand'),model:v('model').toUpperCase(),category:'Air Conditioner',rating:er,ratingLabel:$('ratingLbl').textContent,kwh:v('kwh'),capacity:v('capacity'),capacityUnit:$('capUnit').textContent,
     power:v('power'),refrigerant:v('refrigerant'),installType:v('installType'),year:v('year'),cn:v('cn').toUpperCase(),qrLink:qrText,remarks:v('remarks')};
   const b=$('submitBtn');b.disabled=true;b.textContent='Sending…';

@@ -94,9 +94,17 @@ function anchorBox(words){
 /* ---------- Ang malaking dilaw na numero (EER) ----------
    Hinahanap ang bawat dilaw na digit na nasa loob ng asul/violet na banner,
    binabasa isa-isa at buo, saka pinagkukumpara. */
+// Kapag kulang sa 3 digit ang nakita (kulay-kahel o madilim ang dilaw dahil sa ilaw), uulitin nang mas maluwag ang kulay
 function yellowDigits(col){
+  let first=null;
+  for(const k of [0,1,2]){const r=findDigits(col,k);if(r&&r.n===3&&!r.cut)return r;if(r&&(!first||(r.n===3&&first.n!==3)))first=r}
+  return first}
+const YELLOW=[(r,g,b)=>r>120&&g>110&&(r+g)/2-b>55&&Math.abs(r-g)<90,
+  (r,g,b)=>r>100&&g>75&&(r+g)/2-b>38&&r-g<130&&g-r<60,
+  (r,g,b)=>r>80&&g>60&&(r+g)/2-b>12&&r-g<140&&g-r<60];
+function findDigits(col,level){
   const W=col.width,H=col.height,p=col.getContext('2d',{willReadFrequently:true}).getImageData(0,0,W,H).data,m=new Uint8Array(W*H);
-  const isY=(r,g,b)=>r>120&&g>110&&(r+g)/2-b>55&&Math.abs(r-g)<90;
+  const isY=YELLOW[level];
   const isB=(r,g,b)=>b>40&&b-r>8&&b-g>5&&r<170;
   for(let i=0,j=0;j<m.length;i+=4,j++) m[j]=isY(p[i],p[i+1],p[i+2])?1:0;
   const lab=new Int32Array(W*H),comps=[],st=[];let n=0;
@@ -111,17 +119,18 @@ function yellowDigits(col){
     return tot&&bl/tot>0.45};
   // digit: mas mataas kaysa lapad (ang bituin ay halos parisukat kaya hindi kasama)
   const fill=c=>c.a/(c.w*c.h),rat=c=>c.h/c.w;
-  const big=comps.filter(c=>c.h>H*0.025&&rat(c)<7&&fill(c)>0.22&&fill(c)<0.85&&(rat(c)>1.08||(rat(c)>0.98&&fill(c)>0.5)));
+  const big=comps.filter(c=>c.h>H*0.025&&rat(c)<7&&fill(c)>0.22&&fill(c)<0.85&&(rat(c)>1.02||(rat(c)>0.98&&fill(c)>0.5)));
   if(!big.length) return null;
   // pangkatin ayon sa baseline at taas. Ang numero ay laging nasa itaas ng mga bituin,
   // kaya ang pinakamataas (top) na malaking hanay ang pinipili.
   const groups=[];
-  for(const c of big){const g=big.filter(d=>Math.abs(d.y1-c.y1)<c.h*0.18&&d.h>c.h*0.75&&d.h<c.h*1.33);
+  // ang luwag sa baseline ay lumalaki habang lumalayo ang digit (nakatagilid na picture: dati nawawala ang una o huling digit)
+  for(const c of big){const g=big.filter(d=>{const dx=Math.abs((d.x0+d.x1)-(c.x0+c.x1))/2;return dx<c.h*3.4&&Math.abs(d.y1-c.y1)<c.h*0.14+dx*0.16&&d.h>c.h*0.75&&d.h<c.h*1.33});
     if(g.length<2||g.length>5)continue;const h=Math.max(...g.map(d=>d.h)),y=Math.min(...g.map(d=>d.y0));
     groups.push({g,h,y,ban:g.some(inBanner)})}
   if(!groups.length) return null;
   const maxH=Math.max(...groups.map(x=>x.h));
-  const ok=groups.filter(x=>x.h>=maxH*0.6).sort((a,b)=>(b.ban-a.ban)||(a.y-b.y));
+  const ok=groups.filter(x=>x.h>=maxH*0.6).sort((a,b)=>(b.ban-a.ban)||((Math.abs(a.y-b.y)<maxH*0.6)?(b.g.length-a.g.length)||(a.y-b.y):(a.y-b.y)));
   const bestG=ok[0].g;
   const mh=Math.max(...bestG.map(c=>c.h));
   let dig=bestG.slice().sort((a,b)=>a.x0-b.x0);
@@ -144,7 +153,8 @@ function yellowDigits(col){
     const d=x.getImageData(P,P,w,h);for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++){const s=(y0+yy)*W+x0+xx,o=(yy*w+xx)*4;const on=m[s]&&(!only||only.includes(lab[s]));const v=on?0:255;d.data[o]=d.data[o+1]=d.data[o+2]=v;d.data[o+3]=255}
     x.putImageData(d,P,P);return c};
   const pad=Math.round(mh*0.12);
-  return {n:dig.length,dot,mh,
+  // putol sa gilid ng larawan ang una / huling digit → hindi puwedeng "sigurado" (hal. 4.36 na nababasang 1.36)
+  return {n:dig.length,dot,mh,cut:X0<=2||X1>=W-3,
     line:draw(Math.max(0,X0-pad),Math.max(0,Y0-pad),Math.min(W-1,X1+pad),Math.min(H-1,Y1+pad),30),
     each:dig.map(c=>draw(Math.max(0,c.x0-2),Math.max(0,c.y0-2),Math.min(W-1,c.x1+2),Math.min(H-1,c.y1+2),Math.round(mh*0.35),c.split?null:c.ids)),
     view:(()=>{const s=document.createElement('canvas'),x0=Math.max(0,X0-pad*2),y0=Math.max(0,Y0-pad*2),x1=Math.min(W,X1+pad*2),y1=Math.min(H,Y1+pad*2);s.width=x1-x0;s.height=y1-y0;s.getContext('2d').drawImage(col,x0,y0,s.width,s.height,0,0,s.width,s.height);return s})()};
@@ -190,8 +200,22 @@ async function readEER(ws,col,words,texts,img,grayC){
   if(!best.length) return {rating:'',sure:false,view,votes};
   const [v,info]=best[0],second=best[1]?best[1][1].n:0;
   // sigurado lang kapag nagkasundo (hal. line + each) AT kumpleto ang 3 digit (d.dd) — kapag 2 digit lang, may nalaktawan
-  const sure=info.n>=3&&info.n-second>=2&&!!yd&&yd.n===3;
+  const sure=info.n>=3&&info.n-second>=2&&!!yd&&yd.n===3&&!yd.cut;
   return {rating:+v,sure,view,votes}}
+
+/* Patagilid o baligtad ang picture? Ang asul na banner ay dapat nasa ITAAS ng dilaw na kahon — iikutin kapag hindi */
+function upright(img){
+  const sm=scaled(img,300),w=sm.width,h=sm.height,p=sm.getContext('2d').getImageData(0,0,w,h).data;let bx=0,by=0,bn=0,yx=0,yy=0,yn=0;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4,r=p[i],g=p[i+1],b=p[i+2];
+    if(b>70&&b-r>45&&b-g>35){bx+=x;by+=y;bn++}else if(r>140&&g>110&&(r+g)/2-b>60){yx+=x;yy+=y;yn++}}
+  if(bn<w*h*0.02||yn<w*h*0.02) return img;
+  const dx=yx/yn-bx/bn,dy=yy/yn-by/bn,m=Math.max(w,h);let rot=0;
+  if(Math.abs(dx)>1.8*Math.abs(dy)&&Math.abs(dx)>m*0.12) rot=dx>0?1:3;      // asul sa kaliwa → ikot pakanan
+  else if(dy<0&&-dy>1.8*Math.abs(dx)&&-dy>m*0.15) rot=2;
+  if(!rot) return img;
+  const d=yellowDigits(labelCanvas(img,1000));if(d&&d.n===3) return img;      // nababasa na nang tuwid — huwag ikutin
+  const iw=img.naturalWidth||img.width,ih=img.naturalHeight||img.height,c=document.createElement('canvas');c.width=rot%2?ih:iw;c.height=rot%2?iw:ih;
+  const x=c.getContext('2d');x.translate(c.width/2,c.height/2);x.rotate(rot*Math.PI/2);x.drawImage(img,-iw/2,-ih/2);return c}
 
 /* Hanapin ang mismong label sa picture (asul na itaas + dilaw na ibaba) para iyon lang ang basahin */
 function labelCanvas(img,W){
@@ -199,14 +223,15 @@ function labelCanvas(img,W){
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4,r=p[i],g=p[i+1],b=p[i+2];
     if((b>110&&r<90&&g<100&&b-r>50)||(r>150&&g>150&&b<120)){xs.push(x);ys.push(y)}}
   const iw=img.naturalWidth||img.width,ih=img.naturalHeight||img.height;let sx=0,sy=0,sw=iw,sh=ih;
-  if(xs.length>500){xs.sort((a,b)=>a-b);ys.sort((a,b)=>a-b);const q=(a,f)=>a[Math.floor((a.length-1)*f)],k=iw/w,pad=8;
+  if(xs.length>500){xs.sort((a,b)=>a-b);ys.sort((a,b)=>a-b);const q=(a,f)=>a[Math.floor((a.length-1)*f)],k=iw/w,pad=Math.max(16,(q(xs,.995)-q(xs,.005))*0.1);
     const x0=Math.max(0,(q(xs,.005)-pad)*k),x1=Math.min(iw,(q(xs,.995)+pad)*k),y0=Math.max(0,(q(ys,.005)-pad)*k),y1=Math.min(ih,(q(ys,.995)+pad)*k);
     if(x1-x0>iw*0.25&&y1-y0>ih*0.2){sx=x0;sy=y0;sw=x1-x0;sh=y1-y0}}
   const c=document.createElement('canvas'),s=W/sw;c.width=Math.round(sw*s);c.height=Math.round(sh*s);
   const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(img,sx,sy,sw,sh,0,0,c.width,c.height);return c}
 
 // qr: text ng QR, o function na tatawagin HABANG nagbabasa ang OCR (hal. basahin ang QR at ihanda ang photo) — sabay para mas mabilis
-async function analyze(img,onProg,qr){
+async function analyze(photo,onProg,qr){
+  const img=upright(photo);
   const col=labelCanvas(img,1400),grayC=channelCanvas(col,'gray'),blueC=channelCanvas(col,'blue');
   const [wA,wB]=await getWorkers();prog={a:0,b:0};progCb=onProg;
   const pending=Promise.all([wA.recognize(grayC),wB.recognize(blueC)]);   // tumatakbo sa web worker

@@ -121,6 +121,10 @@ async function load(){
       r.soft=[/check/.test(r.ocrRead||'')&&'EER hindi sigurado',/pinalitan/.test(r.ocrRead||'')&&'EER binago ng user'].filter(Boolean);
       r.X=r.bad.length>0;
       if(s&&!r.X){s.scans++;if(String(r.timestamp)>s.last)s.last=String(r.timestamp)}return r});
+    // EER na iba sa karamihan ng scan ng parehong model (3+ scan at 75%+ ang magkakapareho)
+    const byM={};REC.forEach(r=>{if(!r.X&&nk(r.model))(byM[nk(r.model)]=byM[nk(r.model)]||[]).push(r)});
+    Object.values(byM).forEach(l=>{const c={};l.forEach(r=>c[r.rating]=(c[r.rating]||0)+1);const [v,n]=Object.entries(c).sort((a,b)=>b[1]-a[1])[0];
+      if(n>=3&&n/l.length>=.75) l.forEach(r=>{if(r.rating!==+v) r.soft.unshift('EER iba sa '+n+' scan ('+fmt(v)+')')})});
     $('updated').textContent='Updated '+new Date().toLocaleString('en-PH')+' · '+REC.length+' scans · '+STORES.filter(s=>s.status==='ACTIVE').length+' active stores';
     fillFilters();render();
   }catch(e){$('updated').textContent='Error loading: '+e.message}
@@ -206,7 +210,7 @@ function vCheck(){
   const rows=fRec(true).filter(r=>r.X||r.soft.length).map(r=>({...r,_why:r.bad.concat(r.soft).join(', '),_hard:r.X?1:0}));
   const cols=[['_img','',r=>thumb(r)],['_why','Problema',r=>r.bad.map(x=>`<span class="cl">${esc(x)}</span>`).concat(r.soft.map(x=>`<span class="ob">${esc(x)}</span>`)).join(' ')],['rating','EER',r=>isNaN(r.rating)?'–':`<span class="eer">${fmt(r.rating)}</span>`],['ocrRead','Nabasa sa picture',r=>esc(r.ocrRead||'–')],['year','Year'],['category','Type'],['brand','Brand'],['model','Model',r=>`<b>${esc(r.model||'')}</b>`],['store','Store'],['T','TS'],['timestamp','Date',r=>dt(r.timestamp)]];
   $('view').innerHTML=`<div class="card"><h2>Kailangang i-check · ${rows.length}</h2>
-    <p class="note"><span class="cl">Pula</span> = <b>hindi binibilang</b> sa achievement at Excel (hindi aircon, hindi ${REQUIRED_YEAR}, o mali ang EER — dapat 1 digit bago ang tuldok, hal. 5.36). <span class="ob">Dilaw</span> = binibilang pero tingnan ang picture (hindi sigurado ang nabasang EER, o binago ng user). I-click ang row → tingnan ang picture → ✏️ Edit o 🗑 Delete.${adminKey?'':' Mag-login bilang Admin para mag-edit.'}</p>
+    <p class="note"><span class="cl">Pula</span> = <b>hindi binibilang</b> sa achievement at Excel (hindi aircon, hindi ${REQUIRED_YEAR}, o mali ang EER — dapat 1 digit bago ang tuldok, hal. 5.36). <span class="ob">Dilaw</span> = binibilang pero tingnan ang picture (iba ang EER sa ibang scan ng parehong model, hindi sigurado ang nabasang EER, o binago ng user). I-click ang row → tingnan ang picture → ✏️ Edit o 🗑 Delete.${adminKey?'':' Mag-login bilang Admin para mag-edit.'}</p>
     ${table('check',rows,cols,{click:1,sort:{k:'_hard',d:-1},empty:'🎉 Walang kailangang i-check.'})}</div>`;
   wire('check',rows,r=>detail(REC.find(x=>x.id===r.id)||r));
 }
