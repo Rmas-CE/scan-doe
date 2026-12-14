@@ -68,7 +68,7 @@ a{color:var(--blue)}
 <body>
 <header>
   <div><h1>Competitor Energy Label Dashboard <span id="modeTag"></span></h1><p id="updated">Loading…</p></div>
-  <div class="acts"><button id="adminBtn">🔒 Admin</button><button id="refresh">⟳ Refresh</button><button id="xlsx">⬇ Download Excel</button></div>
+  <div class="acts"><button id="adminBtn">🔒 Admin</button><button id="refresh">⟳ Refresh</button><button id="onepg">📄 One-Pager</button><button id="xlsx">⬇ Download Excel</button></div>
 </header>
 <main>
   <div class="filters">
@@ -138,7 +138,8 @@ function fillFilters(){
   const tss=[...new Set(STORES.filter(s=>(!a||s.agency===a)&&(!r||s.region===r)).map(s=>s.ts).concat(REC.filter(x=>(!a||x.A===a)&&(!r||x.R===r)).map(x=>x.T)).filter(Boolean))].sort();
   $('fTs').innerHTML='<option value="">All TS'+(r||a?' ('+tss.length+')':'')+'</option>'+opt(tss,t);
 }
-const F=()=>({a:$('fAgency').value,r:$('fRegion').value,t:$('fTs').value,q:$('q').value.trim().toLowerCase()});
+let opNoQ=false; // one-pager: hindi kasama ang search box
+const F=()=>({a:$('fAgency').value,r:$('fRegion').value,t:$('fTs').value,q:opNoQ?'':$('q').value.trim().toLowerCase()});
 function fStores(all){const f=F();return STORES.filter(s=>(all||s.status==='ACTIVE')&&(!f.a||s.agency===f.a)&&(!f.r||s.region===f.r)&&(!f.t||s.ts===f.t)&&(!f.q||[s.id,s.name,s.ts,s.region,s.agency].join(' ').toLowerCase().includes(f.q)))}
 function fRec(withBad){const f=F();return REC.filter(r=>(withBad||!r.X)&&(!f.a||r.A===f.a)&&(!f.r||r.R===f.r)&&(!f.t||r.T===f.t)&&(!f.q||[r.model,r.brand,r.store,r.sid,r.T,r.R,r.A,r.cn,r.respondentName].join(' ').toLowerCase().includes(f.q)))}
 function groupBy(list,key){const m={};list.forEach(x=>{const k=key(x);(m[k]=m[k]||[]).push(x)});return m}
@@ -256,7 +257,7 @@ function detail(r){
   $('modal').style.display='flex';$('dClose').onclick=closeModal;
   if(adminKey&&r.id){$('dEdit').onclick=()=>editEntry(r);$('dDel').onclick=()=>delEntry(r)}
 }
-function closeModal(){$('modal').style.display='none';$('mbox').style.gridTemplateColumns=''}
+function closeModal(){$('modal').style.display='none';$('mbox').style.gridTemplateColumns='';$('mbox').style.maxWidth=''}
 const EDIT_FIELDS=[['rating','EER / Rating','num'],['brand','Brand','brand'],['model','Model'],['category','Product Type'],['kwh','Monthly kWh','num'],['capacity','Capacity','num'],['capacityUnit','Capacity unit'],['power','Power Input (W)','num'],['year','Issuance Year'],['cn','CN'],['refrigerant','Refrigerant'],['installType','Installation Type'],['respondentType','Scanned by (type)','rtype'],['respondentName','Scanned by (name)'],['remarks','Remarks','full']];
 function editEntry(r){
   const fld=([k,l,t])=>{const v=r[k]==null||(typeof r[k]==='number'&&isNaN(r[k]))?'':r[k];
@@ -369,6 +370,138 @@ async function exportXlsx(only){
   X.writeFile(wb,'Competitor_DOE_Scan'+(only?'_No-Scan':'')+(tag?'_'+tag:'')+'_'+new Date().toISOString().slice(0,10)+'.xlsx');
 }
 
+/* ================= One-pager report: PDF / PNG (A4 landscape, sumusunod sa Agency / Region / TS) ================= */
+const OP={W:1600,H:1132,M:40,font:"'Segoe UI',Roboto,Helvetica,Arial,sans-serif",ink:'#1b2233',mut:'#5b6478',navy:'#0b1f4b',blue:'#1428a0',track:'#e3e8f5',line:'#dde2ec'};
+const opCtx=document.createElement('canvas').getContext('2d');
+const opW=(t,s,b)=>{opCtx.font=(b?'700 ':'400 ')+s+'px '+OP.font;return opCtx.measureText(t).width};
+const opClean=t=>String(t??'').replace(/[\x00-\x1f]+/g,' ').trim();
+const opFit=(t,w,s,b)=>{t=opClean(t);if(opW(t,s,b)<=w)return t;while(t.length>1&&opW(t+'…',s,b)>w)t=t.slice(0,-1);return t.trim()+'…'};
+const opTitle=t=>String(t||'').toLowerCase().replace(/(^|[\s,(\/-])([a-zñ])/g,(m,a,b)=>a+b.toUpperCase()).replace(/\b(Ngma|Sgma)\b/g,m=>m.toUpperCase());
+const opN=n=>Number(n).toLocaleString('en-US');
+const opP=p=>Math.round(p)+'%';
+/* pinakamadalas na value */
+const opMode=l=>{const c=new Map();l.forEach(v=>c.set(v,(c.get(v)||0)+1));let b='',n=0;c.forEach((k,v)=>{if(k>n){n=k;b=v}});return b};
+const opType=t=>/wind/i.test(t||'')?'Window':/split|wall|floor/i.test(t||'')?'Split':'';
+
+/* Pangalan ng model: "indoor/outdoor" → indoor lang (42CEP009308-1/38CEP009308-1); ang TAC-10CSD/KEI2 ay buo */
+const opModel=m=>{const a=String(m||'').split('/');return a.length>1&&nk(a[0]).length>=6&&nk(a[1]).length>=6?a[0].trim():String(m||'').trim()};
+const opKey=r=>r.brand+'|'+nk(opModel(r.model));
+
+function onePagerData(){
+  const f={...F(),q:''};let st,rec,reg,ts,ag;
+  opNoQ=true;try{st=fStores();rec=fRec();reg=achRows('region');ts=achRows('ts');ag=achRows('agency')}finally{opNoQ=false}
+  const on=st.filter(s=>s.scans),sidOf=r=>r.sid||r.store;
+  // Model = parehong pangalan sa 2+ store (buong bansa). Ang isang beses lang lumabas ay madalas maling basa, kaya hindi kasama sa bilang at EER average.
+  const all=groupBy(REC.filter(r=>!r.X),opKey),here=groupBy(rec,opKey);
+  const models=Object.entries(here).filter(([k])=>new Set(all[k].map(sidOf)).size>1).map(([k,l])=>({brand:l[0].brand,model:opMode(all[k].map(r=>opModel(r.model))),scans:l.length,stores:new Set(l.map(sidOf)).size,
+    eer:opMode(all[k].map(r=>r.rating)),type:opMode(all[k].map(r=>opType(r.installType)).filter(Boolean))}));
+  const avg=l=>l.length?l.reduce((a,b)=>a+b.eer,0)/l.length:null;
+  const reach=new Set(rec.map(r=>r.sid||r.store)).size;
+  const brands=TARGET_BRANDS.map(b=>{const ml=models.filter(x=>x.brand===b),rl=rec.filter(r=>r.brand===b),sl=new Set(rl.map(r=>r.sid||r.store)).size;
+    return {b,models:ml.length,scans:rl.length,stores:sl,reach:pct(sl,reach),win:avg(ml.filter(x=>x.type==='Window')),split:avg(ml.filter(x=>x.type==='Split'))}});
+  const days=rec.map(r=>new Date(r.timestamp)).filter(d=>!isNaN(d)).sort((a,b)=>a-b),week=Date.now()-7*864e5;
+  return {f,st,on,rec,reg,ts,ag,models,brands,first:days[0],last:days[days.length-1],wk:days.filter(d=>+d>=week).length,single:Object.keys(here).length-models.length,
+    allTs:new Set(st.map(s=>s.ts)).size,onTs:new Set(on.map(s=>s.ts)).size,none:st.filter(s=>!s.scans)};
+}
+
+function onePagerSvg(){
+  const D=onePagerData(),{W,H,M}=OP,f=D.f,o=[],cov=pct(D.on.length,D.st.length),now=new Date();
+  const T=(x,y,t,s,c,b,a)=>o.push(`<text x="${x}" y="${y}" font-size="${s}" fill="${c||OP.ink}"${b?' font-weight="700"':''}${a?` text-anchor="${a}"`:''}>${esc(opClean(t))}</text>`);
+  const R=(x,y,w,h,c,r,st)=>o.push(`<rect x="${x}" y="${y}" width="${Math.max(0,w)}" height="${h}" fill="${c}"${r?` rx="${r}"`:''}${st?` stroke="${st}"`:''}/>`);
+  const L=(x1,x2,y)=>o.push(`<line x1="${x1}" x2="${x2}" y1="${y}" y2="${y}" stroke="${OP.line}"/>`);
+  const bar=(x,y,w,h,p)=>{const v=Math.min(1,Math.max(0,p))*w,r=Math.min(4,v/2);R(x,y,w,h,OP.track,4);if(v>0)o.push(`<path d="M${x} ${y}h${v-r}a${r} ${r} 0 0 1 ${r} ${r}v${h-2*r}a${r} ${r} 0 0 1 ${-r} ${r}h${-(v-r)}z" fill="${OP.blue}"/>`)};
+  const card=(x,y,w,h,t,sub)=>{R(x+.5,y+.5,w-1,h-1,'#fff',10,OP.line);T(x+18,y+31,t,19,OP.navy,1);if(sub)T(x+w-18,y+31,sub,15,OP.mut,0,'end')};
+  const dS=(d,yr)=>d?d.toLocaleDateString('en-US',yr?{month:'short',day:'numeric',year:'numeric'}:{month:'short',day:'numeric'}):'–';
+  const empty=(x,y,t)=>T(x+18,y+80,t,17,OP.mut);
+
+  R(0,0,W,H,'#f3f5f9');R(0,0,W,92,OP.navy);
+  T(M,42,'Competitor Energy Label Survey',30,'#fff',1);
+  T(M,72,opFit([f.t?opTitle(f.t):'',opTitle(f.r||(f.t&&[...new Set(D.st.map(s=>s.region))].join(' / ')))||'Nationwide',f.a||'All agencies'].filter(Boolean).join('  ·  ')+'  ·  Air conditioners, '+REQUIRED_YEAR+' labels',1000,18),18,'#d5dcf0');
+  T(W-M,42,'As of '+dS(now,1)+', '+now.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}),18,'#fff',1,'end');
+  T(W-M,72,D.first?'Scans from '+dS(D.first)+' to '+dS(D.last,1):'No scans yet',16,'#d5dcf0',0,'end');
+
+  /* KPI */
+  const K=[['Store coverage',cov+'%',opN(D.on.length)+' of '+opN(D.st.length)+' active stores'],['Stores without a scan',opN(D.none.length),'active stores'],['Total scans',opN(D.rec.length),opN(D.wk)+' in the last 7 days'],
+    ['Models found',opN(D.models.length),'in 2+ stores, '+D.brands.filter(b=>b.scans).length+' of '+TARGET_BRANDS.length+' brands'],['TS with scans',D.onTs+' of '+D.allTs,'trade supervisors']];
+  const kw=(W-2*M-4*16)/5;
+  K.forEach(([l,v,s],i)=>{const x=M+i*(kw+16);R(x+.5,108.5,kw-1,109,'#fff',10,OP.line);T(x+18,135,l,16,OP.mut);T(x+18,177,v,38,OP.navy,1);T(x+18,204,s,16,OP.mut)});
+
+  /* Key points: galing lahat sa data */
+  const pts=[],lv=f.r?D.ts:D.reg,rk=lv.filter(x=>x.stores).sort((a,b)=>b.pct-a.pct);
+  if(!f.t&&rk.length>1){const a=rk[0],z=rk[rk.length-1];pts.push(`Coverage is highest in ${opTitle(a.name)} (${opP(a.pct)}) and lowest in ${opTitle(z.name)} (${opP(z.pct)}).`.replace(/ in /g,f.r?' for ':' in '))}
+  else pts.push(`${opN(D.on.length)} of ${opN(D.st.length)} stores have at least one scan; ${opN(D.none.length)} have none.`);
+  const bs=D.brands.slice().sort((a,b)=>b.stores-a.stores)[0];
+  if(bs&&bs.stores)pts.push(`${bs.b} is the most widely seen brand: in ${opP(bs.reach)} of scanned stores, ${opN(bs.models)} models.`);
+  const best=t=>D.models.filter(x=>x.type===t).sort((a,b)=>b.eer-a.eer||b.stores-a.stores)[0],bw=best('Window'),bp=best('Split');
+  if(bp)pts.push(`Highest split type EER: ${fmt(bp.eer)} (${bp.brand} ${bp.model}).`);
+  if(bw)pts.push(`Highest window type EER: ${fmt(bw.eer)} (${bw.brand} ${bw.model}).`);
+  R(M+.5,234.5,W-2*M-1,99,'#e9edfa',10);
+  pts.forEach((p,i)=>{const x=M+18+(i%2)*760,y=275+(i>>1)*34;o.push(`<circle cx="${x+4}" cy="${y-6}" r="4" fill="${OP.blue}"/>`);T(x+18,y,opFit(p,715,18),18)});
+
+  /* Cards */
+  const y0=350,hh=728,cw=(W-2*M-32)/3,X=[M,M+cw+16,M+2*(cw+16)],half=(hh-16)/2;
+  const covCard=(x,y,h,title,sub,list)=>{card(x,y,cw,h,title,sub);if(!list.length)return empty(x,y,'No stores in this filter.');
+    const rh=Math.min(50,(h-62)/list.length),b=Math.min(16,rh-12);list.forEach((r,i)=>{const cy=y+50+rh*i+rh/2;T(x+18,cy+6,opFit(opTitle(r.name),158,16),16);bar(x+184,cy-b/2,160,b,r.pct/100);T(x+402,cy+6,opP(r.pct),17,OP.ink,1,'end');T(x+cw-18,cy+6,r.scanned+'/'+r.stores,15,OP.mut,0,'end')})};
+  const rows=(x,y,h,cols,list,max)=>{cols.forEach(c=>T(c.r?x+c.x:x+c.x,y+60,c.h,14,OP.mut,0,c.r?'end':''));L(x+18,x+cw-18,y+69);
+    const rh=Math.min(36,(h-80)/Math.max(max,1));list.slice(0,max).forEach((r,i)=>{const ty=y+72+rh*i+rh/2+6;cols.forEach(c=>T(x+c.x,ty,opFit(c.v(r),c.w,16,c.b),16,c.m?OP.mut:OP.ink,c.b,c.r?'end':''));if(i<Math.min(list.length,max)-1)L(x+18,x+cw-18,y+72+rh*(i+1))})};
+  const noneCols=f.t?[{h:'Store',x:18,w:350,v:s=>s.name},{h:'Grade',x:cw-18,r:1,w:90,m:1,v:s=>s.grade||'–'}]:[{h:'Store',x:18,w:270,v:s=>s.name},{h:'TS',x:cw-18,r:1,w:165,m:1,v:s=>opTitle(s.ts)}];
+  const noneL=D.none.slice().sort((a,b)=>(a.grade||'~').localeCompare(b.grade||'~')||a.ts.localeCompare(b.ts)||a.name.localeCompare(b.name));
+  /* 1: coverage */
+  if(f.t){card(X[0],y0,cw,hh,'Stores without a scan',noneL.length>17?'17 of '+noneL.length+', grade A first':noneL.length+' stores');if(noneL.length)rows(X[0],y0,hh,noneCols,noneL,17);else empty(X[0],y0,'All stores have at least one scan.')}
+  else{const list=(f.r?D.ts:D.reg).filter(r=>r.stores).sort((a,b)=>b.pct-a.pct||b.stores-a.stores),two=D.ag.filter(a=>a.stores).length>1&&!f.r,ah=two?160:0,mx=20,
+      cut=list.length>mx?list.slice(-mx):list;
+    covCard(X[0],y0,two?hh-16-ah:hh,'Store coverage by '+(f.r?'TS':'region'),list.length>mx?'lowest '+mx+' of '+list.length:'scanned / active stores',cut);
+    if(two)covCard(X[0],y0+hh-ah,ah,'Store coverage by agency','',D.ag.filter(a=>a.stores).sort((a,b)=>b.pct-a.pct).slice(0,3))}
+  /* 2: EER by brand + brand presence */
+  card(X[1],y0,cw,half,'Average EER by brand','average of models found');
+  const ex=[X[1]+130,X[1]+318],ew=118,mxE=Math.max(1,...D.brands.flatMap(b=>[b.win||0,b.split||0]));
+  T(ex[0],y0+60,'Window type',14,OP.mut);T(ex[1],y0+60,'Split type',14,OP.mut);
+  D.brands.forEach((b,i)=>{const rh=(half-82)/D.brands.length,cy=y0+72+rh*i+rh/2;T(X[1]+18,cy+6,b.b,16);[b.win,b.split].forEach((v,j)=>{if(v==null)T(ex[j],cy+6,'–',16,OP.mut);else{const w=v/mxE*ew;o.push(`<path d="M${ex[j]} ${cy-8}h${w-4}a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h${-(w-4)}z" fill="${OP.blue}"/>`);T(ex[j]+w+8,cy+6,fmt(v),16,OP.ink,1)}})});
+  const y2=y0+half+16;card(X[1],y2,cw,half,'Brand presence','');
+  rows(X[1],y2,half,[{h:'Brand',x:18,w:150,v:r=>r.b},{h:'Models',x:215,r:1,w:70,v:r=>opN(r.models)},{h:'Scans',x:295,r:1,w:70,v:r=>opN(r.scans)},{h:'Stores',x:375,r:1,w:70,v:r=>opN(r.stores)},{h:'% of scanned',x:cw-18,r:1,w:80,b:1,v:r=>opP(r.reach)}],D.brands.slice().sort((a,b)=>b.stores-a.stores||b.scans-a.scans),7);
+  /* 3: top models + follow-up */
+  card(X[2],y0,cw,half,'Most widely found models','top 8 by stores');
+  if(D.models.length)rows(X[2],y0,half,[{h:'Model',x:18,w:190,b:1,v:r=>r.model},{h:'Brand',x:218,w:105,m:1,v:r=>r.brand},{h:'Type',x:330,w:65,m:1,v:r=>r.type||'–'},{h:'EER',x:432,r:1,w:50,v:r=>fmt(r.eer)},{h:'Stores',x:cw-18,r:1,w:50,v:r=>opN(r.stores)}],D.models.slice().sort((a,b)=>b.stores-a.stores||b.scans-a.scans),8);else empty(X[2],y0,'No scans in this filter.');
+  if(f.t){card(X[2],y2,cw,half,'Latest scans','');const l=D.rec.slice().sort((a,b)=>String(b.timestamp).localeCompare(String(a.timestamp)));
+    if(l.length)rows(X[2],y2,half,[{h:'Date',x:18,w:60,m:1,v:r=>dS(new Date(r.timestamp))},{h:'Model',x:84,w:175,v:r=>opModel(r.model)},{h:'Store',x:cw-18,r:1,w:210,m:1,v:r=>r.store}],l,8);else empty(X[2],y2,'No scans yet.')}
+  else if(f.r){card(X[2],y2,cw,half,'Stores without a scan',noneL.length>8?'8 of '+noneL.length+', grade A first':noneL.length+' stores');if(noneL.length)rows(X[2],y2,half,noneCols,noneL,8);else empty(X[2],y2,'All stores have at least one scan.')}
+  else{const l=D.ts.filter(t=>t.none>0).sort((a,b)=>b.none-a.none||a.pct-b.pct);card(X[2],y2,cw,half,'TS for follow-up','most stores without a scan');
+    if(l.length)rows(X[2],y2,half,[{h:'TS',x:18,w:215,v:r=>opTitle(r.name)},{h:'Region',x:240,w:135,m:1,v:r=>opTitle(r.region)},{h:'No scan',x:430,r:1,w:50,b:1,v:r=>opN(r.none)},{h:'Stores',x:cw-18,r:1,w:50,m:1,v:r=>opN(r.stores)}],l,8);else empty(X[2],y2,'All stores have at least one scan.')}
+  T(M,1108,'Coverage = active stores with at least one valid scan. Scans that are not '+REQUIRED_YEAR+' or not air conditioners are excluded.'+(D.single?' Models: '+opN(D.single)+' name'+(D.single>1?'s':'')+' seen in only one store (possible misreads) are left out.':''),15,OP.mut);
+  return {svg:`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="${OP.font}">${o.join('')}</svg>`,
+    name:'Competitor_DOE_One-Pager'+([f.a,f.r,f.t].filter(Boolean).length?'_'+[f.a,f.r,f.t].filter(Boolean).join('_').replace(/[^\w]+/g,'-'):'')+'_'+now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0')};
+}
+async function opCanvas(svg){
+  const im=new Image();im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);await im.decode();
+  const c=document.createElement('canvas');c.width=OP.W*2;c.height=OP.H*2;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);return c;
+}
+/* Isang pahinang PDF na may JPEG: walang kailangang library */
+async function opPdf(c){
+  const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.93)),jpg=new Uint8Array(await b.arrayBuffer()),enc=new TextEncoder(),parts=[],off=[];let n=0;
+  const add=d=>{const u=typeof d==='string'?enc.encode(d):d;parts.push(u);n+=u.length},obj=(i,d)=>{off[i]=n;add(i+' 0 obj\n'+d+'\nendobj\n')};
+  const pw=841.89,ph=595.28,cs=`q ${pw} 0 0 ${ph} 0 0 cm /I Do Q`;
+  add('%PDF-1.4\n');obj(1,'<</Type/Catalog/Pages 2 0 R>>');obj(2,'<</Type/Pages/Kids[3 0 R]/Count 1>>');
+  obj(3,`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${pw} ${ph}]/Resources<</XObject<</I 4 0 R>>>>/Contents 5 0 R>>`);
+  off[4]=n;add(`4 0 obj\n<</Type/XObject/Subtype/Image/Width ${c.width}/Height ${c.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpg.length}>>\nstream\n`);add(jpg);add('\nendstream\nendobj\n');
+  obj(5,`<</Length ${cs.length}>>\nstream\n${cs}\nendstream`);
+  const xr=n;add('xref\n0 6\n0000000000 65535 f \n'+[1,2,3,4,5].map(i=>String(off[i]).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n${xr}\n%%EOF`);
+  return new Blob(parts,{type:'application/pdf'});
+}
+function onePager(){
+  if(!STORES.length&&!REC.length) return alert('Hindi pa tapos mag-load ang data. Subukan ulit.');
+  const r=onePagerSvg();
+  $('mbox').style.gridTemplateColumns='1fr';$('mbox').style.maxWidth='1180px';
+  $('mbox').innerHTML=`<div><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px"><h3 style="margin:0">One-pager report</h3><div><button class="abtn a-pri" id="opPdf">⬇ PDF</button><button class="abtn a-gh" id="opPng">⬇ PNG (pang-group chat)</button><button class="abtn a-gh" id="opX">Close</button></div></div>
+    <p class="note">Sumusunod sa napiling Agency, Region at TS. Hindi kasama ang nasa search box.</p><img id="opImg" alt="Preview ng one-pager report" style="border:1px solid var(--line)"><div id="emsg"></div></div>`;
+  $('opImg').src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(r.svg);
+  $('modal').style.display='flex';$('opX').onclick=closeModal;
+  const dl=async(btn,ext)=>{const b=$(btn),t=b.textContent;b.disabled=true;b.textContent='Ginagawa…';
+    try{const c=await opCanvas(r.svg),blob=ext==='pdf'?await opPdf(c):await new Promise(k=>c.toBlob(k,'image/png'));if(!blob)throw new Error('walang nabuong file');
+      const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=r.name+'.'+ext;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);msg('✅ Na-download: '+a.download,'ok')}
+    catch(e){msg('Hindi nagawa ang file: '+(e.message||e),'err')}b.disabled=false;b.textContent=t};
+  $('opPdf').onclick=()=>dl('opPdf','pdf');$('opPng').onclick=()=>dl('opPng','png');
+}
+
 /* ================= Admin login / UI wiring ================= */
 function setAdmin(){$('adminBtn').textContent=adminKey?'🔓 Admin'+(adminName?' · '+adminName:'')+' (logout)':'🔒 Admin';document.body.classList.toggle('admin',!!adminKey);if(STORES.length)render()}
 $('adminBtn').onclick=()=>{
@@ -389,7 +522,7 @@ document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{tab=b.datase
 $('modal').onclick=e=>{if(e.target.id==='modal')closeModal()};
 $('fAgency').onchange=()=>{$('fRegion').value='';$('fTs').value='';fillFilters();render()};
 $('fRegion').onchange=()=>{$('fTs').value='';fillFilters();render()};$('fTs').onchange=render;$('q').oninput=render;
-$('refresh').onclick=load;$('xlsx').onclick=()=>exportXlsx();
+$('refresh').onclick=load;$('xlsx').onclick=()=>exportXlsx();$('onepg').onclick=onePager;
 setAdmin();load();setInterval(()=>{if($('modal').style.display!=='flex')load()},120000);
 </script>
 </body>
