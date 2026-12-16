@@ -79,7 +79,7 @@ a{color:var(--blue)}
   </div>
   <div class="kpis">
     <div class="kpi"><div class="l">Stores with scan</div><div class="v" id="kCov">0%</div><div class="s" id="kCovS"></div><div class="pb"><div id="kCovB" style="width:0"></div></div></div>
-    <div class="kpi"><div class="l">Stores walang scan</div><div class="v" id="kNo">0</div><div class="s">active stores</div></div>
+    <div class="kpi"><div class="l">Stores walang scan</div><div class="v" id="kNo">0</div><div class="s" id="kNoS">active stores</div></div>
     <div class="kpi"><div class="l">Total scans</div><div class="v" id="kScans">0</div><div class="s" id="kScansS"></div></div>
     <div class="kpi"><div class="l">Models scanned</div><div class="v" id="kModels">0</div><div class="s" id="kBrands"></div></div>
     <div class="kpi"><div class="l">TS reporting</div><div class="v" id="kTs">0</div><div class="s" id="kTsS"></div></div>
@@ -90,13 +90,14 @@ a{color:var(--blue)}
     <button data-t="scans">📋 Scans<span class="c" id="cScans"></span></button>
     <button data-t="models">📊 By Model</button>
     <button data-t="stores">🏬 Stores<span class="c" id="cStores"></span></button>
+    <button data-t="rmk">📝 Store Remarks<span class="c" id="cRmk"></span></button>
     <button data-t="check">⚠️ I-check<span class="c" id="cCheck"></span></button>
   </div>
   <div id="view"></div>
 </main>
 <div class="modal" id="modal"><div class="box" id="mbox"></div></div>
 <script>
-let STORES=[],REC=[],tab='ach',sort={},adminKey='',adminName='';
+let STORES=[],REC=[],RMK=[],tab='ach',sort={},adminKey='',adminName='';
 try{adminKey=localStorage.getItem('els_admin')||'';adminName=localStorage.getItem('els_admin_name')||''}catch(e){}
 if(TEST_MODE) $('modeTag').innerHTML='<span class="mode">TEST MODE</span>';
 const fmt=(n,d=2)=>n===''||n==null||isNaN(n)?'–':(+n).toFixed(d);
@@ -110,7 +111,10 @@ async function load(){
   try{
     const j=await apiGet('list');
     STORES=(j.stores||[]).map(r=>({id:String(r[0]),name:r[1],region:r[2],ts:r[3],outbase:!!r[4],status:r[5]||'ACTIVE',grade:r[6]||'',promoter:r[7]||'',dealer:r[8]||'',agency:r[9]||'',note:r[10]||''}));
-    const byId={},byName={};STORES.forEach(s=>{byId[s.id]=s;byName[nk(s.name)]=s;s.scans=0;s.last=''});
+    const byId={},byName={};STORES.forEach(s=>{byId[s.id]=s;byName[nk(s.name)]=s;s.scans=0;s.last='';s.rmk=null});
+    // Remark ng TS kapag walang mai-scan sa store (hal. wala pang 2026 DOE label): pinakahuli ang ipinapakita
+    RMK=(j.remarks||[]).filter(x=>byId[String(x.storeId)]).sort((a,b)=>String(a.timestamp)<String(b.timestamp)?-1:1);
+    RMK.forEach(x=>{const s=byId[String(x.storeId)];s.rmk=x;x.S=s});
     REC=(j.records||[]).map(r=>{r.rating=parseFloat(r.rating);r.brand=String(r.brand||'').toUpperCase();r.model=String(r.model||'').toUpperCase();
       const s=(r.storeId&&byId[String(r.storeId)])||byName[nk(r.store)]||null;r.S=s;r.sid=s?s.id:'';
       r.R=s?s.region:String(r.region||'').toUpperCase();r.T=s?s.ts:String(r.ts||'').toUpperCase();r.A=s?s.agency:String(r.agency||'');
@@ -146,23 +150,23 @@ function groupBy(list,key){const m={};list.forEach(x=>{const k=key(x);(m[k]=m[k]
 function achRows(level){ // level: 'agency' | 'region' | 'ts'
   const st=fStores(),rec=fRec(),k=s=>level==='agency'?s.agency||'(NO AGENCY)':level==='region'?s.region:s.ts,kr=r=>level==='agency'?r.A||'(NO AGENCY)':level==='region'?r.R:r.T,out={};
   st.forEach(s=>{const o=out[k(s)]=out[k(s)]||{name:k(s),region:s.region,agency:s.agency,stores:0,scanned:0,scans:0,ts:new Set(),tsOn:new Set(),last:''};
-    o.stores++;o.ts.add(s.ts);if(s.scans){o.scanned++;o.tsOn.add(s.ts)}});
+    o.stores++;o.ts.add(s.ts);if(s.scans){o.scanned++;o.tsOn.add(s.ts)}else if(s.rmk)o.rmk=(o.rmk||0)+1});
   rec.forEach(r=>{const key=kr(r);if(!key)return;const o=out[key]=out[key]||{name:key,region:r.R,agency:r.A,stores:0,scanned:0,scans:0,ts:new Set(),tsOn:new Set(),last:''};
     o.scans++;if(String(r.timestamp)>o.last)o.last=String(r.timestamp)});
-  return Object.values(out).map(o=>({...o,pct:pct(o.scanned,o.stores),nTs:o.ts.size,nTsOn:o.tsOn.size,none:o.stores-o.scanned}));
+  return Object.values(out).map(o=>({...o,pct:pct(o.scanned,o.stores),nTs:o.ts.size,nTsOn:o.tsOn.size,none:o.stores-o.scanned,rmk:o.rmk||0}));
 }
 
 /* ================= Render ================= */
 function render(){
   const st=fStores(),rec=fRec(),scanned=st.filter(s=>s.scans).length,p=pct(scanned,st.length);
   $('kCov').textContent=p+'%';$('kCovS').textContent=scanned+' / '+st.length+' active stores';$('kCovB').style.width=p+'%';$('kCovB').style.background=pcol(p);
-  $('kNo').textContent=st.length-scanned;
+  $('kNo').textContent=st.length-scanned;const nr=st.filter(s=>!s.scans&&s.rmk).length;$('kNoS').textContent=nr?nr+' dito ay may remark ng TS':'active stores';
   $('kScans').textContent=rec.length;$('kScansS').textContent=rec.filter(r=>r.respondentType==='Promoter').length+' by promoter';
   const models=new Set(rec.map(r=>r.brand+'|'+r.model));$('kModels').textContent=models.size;$('kBrands').textContent=new Set(rec.map(r=>r.brand)).size+' brands';
   const allTs=new Set(st.map(s=>s.ts)),onTs=new Set(st.filter(s=>s.scans).map(s=>s.ts));$('kTs').textContent=onTs.size+' / '+allTs.size;$('kTsS').textContent='TS na may store na may scan';
   $('cNone').textContent='('+(st.length-scanned)+')';$('cScans').textContent='('+rec.length+')';$('cStores').textContent='('+fStores(true).length+')';
-  $('cCheck').textContent='('+fRec(true).filter(r=>r.X||r.soft.length).length+')';
-  ({ach:vAch,none:vNone,scans:vScans,models:vModels,stores:vStores,check:vCheck})[tab]();
+  $('cRmk').textContent='('+st.filter(s=>s.rmk).length+')';$('cCheck').textContent='('+fRec(true).filter(r=>r.X||r.soft.length).length+')';
+  ({ach:vAch,none:vNone,scans:vScans,models:vModels,stores:vStores,check:vCheck,rmk:vRmk})[tab]();
 }
 /* sortable table: cols = [key,label,cellFn?,cls?] */
 function table(id,rows,cols,opt={}){
@@ -186,7 +190,7 @@ function vAch(){
   const ag=achRows('agency'),reg=achRows('region'),ts=achRows('ts'),f=F();
   const cA=[['name','Agency'],['stores','Stores',null,'num'],['scanned','May scan',null,'num'],['none','Walang',null,'num'],['pct','Achievement',r=>prog(r.pct)],['scans','Scans',null,'num'],['nTsOn','TS reporting',r=>r.nTsOn+' / '+r.nTs,'num']];
   const cR=[['name','Region'],['stores','Stores',null,'num'],['scanned','May scan',null,'num'],['none','Walang',null,'num'],['pct','Achievement',r=>prog(r.pct)],['scans','Scans',null,'num'],['nTsOn','TS reporting',r=>r.nTsOn+' / '+r.nTs,'num']];
-  const cT=[['name','TS'],['region','Region'],['agency','Agency'],['stores','Stores',null,'num'],['scanned','May scan',null,'num'],['none','Walang',null,'num'],['pct','Achievement',r=>prog(r.pct)],['scans','Scans',null,'num'],['last','Last scan',r=>r.last?dt(r.last):'–']];
+  const cT=[['name','TS'],['region','Region'],['agency','Agency'],['stores','Stores',null,'num'],['scanned','May scan',null,'num'],['none','Walang',null,'num'],['rmk','May remark',r=>r.rmk||'–','num'],['pct','Achievement',r=>prog(r.pct)],['scans','Scans',null,'num'],['last','Last scan',r=>r.last?dt(r.last):'–']];
   $('view').innerHTML=`<div class="card"><h2>Per Agency <span class="note" style="margin:0">i-click para i-filter</span></h2>${table('ag',ag,cA,{click:1,sort:{k:'pct',d:-1},selected:r=>r.name===f.a})}</div>
     <div class="two"><div class="card"><h2>Per Region${f.a?' · '+esc(f.a):''} <span class="note" style="margin:0">i-click para i-filter</span></h2>${table('reg',reg,cR,{click:1,sort:{k:'pct',d:-1},selected:r=>r.name===f.r})}</div>
     <div class="card"><h2>Per TS${f.r?' · '+esc(f.r):''} <span class="note" style="margin:0">i-click para makita ang stores na walang scan</span></h2>${table('ts',ts,cT,{click:1,sort:{k:'pct',d:-1},selected:r=>r.name===f.t})}</div></div>`;
@@ -196,7 +200,7 @@ function vAch(){
 }
 function vNone(){
   const rows=fStores().filter(s=>!s.scans);
-  const cols=[['id','Store ID'],['name','Store'],['region','Region'],['ts','TS'],['outbase','Type',s=>s.outbase?'<span class="ob">OUTBASE</span>':'Regular'],['agency','Agency'],['grade','Grade'],['promoter','Promoter'],['dealer','Dealer']];
+  const cols=[['id','Store ID'],['name','Store'],['region','Region'],['ts','TS'],['outbase','Type',s=>s.outbase?'<span class="ob">OUTBASE</span>':'Regular'],['agency','Agency'],['grade','Grade'],['_r','Remark ng TS',s=>rmkCell(s.rmk)],['promoter','Promoter'],['dealer','Dealer']];
   $('view').innerHTML=`<div class="card"><h2>Active stores na wala pang scan · ${rows.length}<span><button class="abtn a-gh sm" id="dlNone">⬇ Excel ng listahang ito</button></span></h2>${table('none',rows,cols,{sort:{k:'ts',d:1},empty:'🎉 Lahat ng store sa filter na ito ay may scan na.'})}</div>`;
   wire('none',rows);$('dlNone').onclick=()=>exportXlsx(['none']);
 }
@@ -215,17 +219,29 @@ function vCheck(){
     ${table('check',rows,cols,{click:1,sort:{k:'_hard',d:-1},empty:'🎉 Walang kailangang i-check.'})}</div>`;
   wire('check',rows,r=>detail(REC.find(x=>x.id===r.id)||r));
 }
+const rmkCell=x=>x?`<span class="ob">${esc(x.reason)}</span>${x.note?' '+esc(x.note):''}<br><small>${esc(x.respondentName||x.ts||'')} · ${dt(x.timestamp)}</small>`:'–';
+function vRmk(){
+  const f=F(),rows=RMK.filter(x=>{const s=x.S;return s.status==='ACTIVE'&&(!f.a||s.agency===f.a)&&(!f.r||s.region===f.r)&&(!f.t||s.ts===f.t)&&(!f.q||[s.id,s.name,s.ts,s.region,x.reason,x.note].join(' ').toLowerCase().includes(f.q))})
+    .map(x=>({...x,_id:x.S.id,_name:x.S.name,_reg:x.S.region,_ts:x.S.ts,_scans:x.S.scans}));
+  const by={};rows.forEach(x=>by[x.reason]=(by[x.reason]||0)+1);
+  const cols=[['timestamp','Date',x=>dt(x.timestamp)],['reason','Dahilan',x=>`<span class="ob">${esc(x.reason)}</span>`],['note','Detalye'],['_id','Store ID'],['_name','Store'],['_reg','Region'],['_ts','TS'],['respondentName','Sumagot',x=>esc(x.respondentName||'')+(x.respondentType==='Promoter'?' <span class="ob">PROMOTER</span>':'')],['_scans','Scans ngayon',x=>x._scans||'–','num']];
+  $('view').innerHTML=`<div class="card"><h2>Remarks ng TS sa store · ${rows.length}<span><button class="abtn a-gh sm" id="dlRmk">⬇ Excel</button></span></h2>
+    <p class="note">Ilagay ng TS sa form kapag walang mai-scan sa store (hal. <b>wala pang ${REQUIRED_YEAR} DOE label</b>). Hindi ito binibilang bilang scan sa achievement, pero makikita kung bakit walang scan. ${Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,n])=>esc(k)+': <b>'+n+'</b>').join(' · ')}</p>
+    ${table('rmk',rows,cols,{sort:{k:'timestamp',d:-1},empty:'Wala pang remark sa filter na ito.'})}</div>`;
+  wire('rmk',rows);$('dlRmk').onclick=()=>exportXlsx(['rmk']);
+}
 function thumb(r){const u=r.photoUrl;return u?`<img class="thumb" src="${esc(u)}" loading="lazy" onerror="this.outerHTML='<span class=tag>view</span>'">`:'<span class="tag">view</span>'}
 function vModels(){
   const rows=fRec(),m={};
-  rows.forEach(r=>{const k=r.brand+'|'+r.model;if(!m[k])m[k]={...r,stores:new Set(),nScans:0,last:r.timestamp};const g=m[k];g.stores.add(r.sid||r.store);g.nScans++;if(r.timestamp>g.last)g.last=r.timestamp;if(!g.photoUrl&&r.photoUrl)g.photoUrl=r.photoUrl});
+  rows.forEach(r=>{const k=r.brand+'|'+r.model;if(!m[k])m[k]={...r,stores:new Set(),nScans:0,last:r.timestamp};const g=m[k];g.stores.add(r.sid||r.store);g.nScans++;if(r.timestamp>g.last)g.last=r.timestamp;if(!g.photoUrl&&r.photoUrl)g.photoUrl=r.photoUrl;
+    ['installType','stars','kwh','capacity'].forEach(f=>{if((g[f]===''||g[f]==null)&&r[f]!==''&&r[f]!=null)g[f]=r[f]})});
   const models=Object.values(m).map(g=>({...g,storeCount:g.stores.size}));
   const cb=F().q;
   const cov=TARGET_BRANDS.map(b=>`<div data-b="${b}"><b>${b}</b><span>${models.filter(x=>x.brand===b).length}</span><small>models · ${rows.filter(x=>x.brand===b).length} scans</small></div>`).join('');
   const byCat={};models.filter(x=>!isNaN(x.rating)&&x.brand).forEach(x=>{const c=x.category||'Other';(byCat[c]=byCat[c]||{});(byCat[c][x.brand]=byCat[c][x.brand]||[]).push(x.rating)});
   let bh='';Object.keys(byCat).sort().forEach(c=>{const list=Object.entries(byCat[c]).map(([b,a])=>({b,avg:a.reduce((x,y)=>x+y,0)/a.length,n:a.length})).sort((x,y)=>y.avg-x.avg);const mx=Math.max(...list.map(x=>x.avg),1);
     bh+=`<div class="grp">${esc(c)}</div>`+list.map(x=>`<div class="bar"><div>${esc(x.b)} <small>(${x.n})</small></div><div class="t"><div class="f" style="width:${x.avg/mx*100}%"></div></div><div class="n">${fmt(x.avg)}</div></div>`).join('')});
-  const cols=[['_img','',r=>thumb(r)],['rating','Rating',r=>isNaN(r.rating)?'–':`<span class="eer">${fmt(r.rating)}</span>`],['brand','Brand'],['model','Model',r=>`<b>${esc(r.model)}</b>`],['category','Type'],['kwh','kWh/mo',r=>fmt(r.kwh)],['capacity','Capacity',r=>r.capacity?fmt(r.capacity)+' '+esc(r.capacityUnit||''):'–'],['storeCount','Stores',null,'num'],['nScans','Scans',null,'num'],['last','Last scan',r=>dt(r.last)]];
+  const cols=[['_img','',r=>thumb(r)],['rating','Rating',r=>isNaN(r.rating)?'–':`<span class="eer">${fmt(r.rating)}</span>`],['brand','Brand'],['model','Model',r=>`<b>${esc(r.model)}</b>`],['installType','Type',r=>esc(r.installType||'–')],['stars','Stars',r=>starTxt(r.stars)],['kwh','kWh/mo',r=>fmt(r.kwh)],['capacity','Capacity',r=>r.capacity?fmt(r.capacity)+' '+esc(r.capacityUnit||''):'–'],['storeCount','Stores',null,'num'],['nScans','Scans',null,'num'],['last','Last scan',r=>dt(r.last)]];
   $('view').innerHTML=`<div class="cov">${cov}</div><div class="row"><div class="card"><h2>Avg EER by brand (per product type)</h2>${bh||'<div class="empty">Wala pang data</div>'}</div><div class="card"><h2>By Model · ${models.length}</h2>${table('models',models,cols,{click:1,sort:{k:'rating',d:-1}})}</div></div>`;
   document.querySelectorAll('.cov [data-b]').forEach(el=>el.onclick=()=>{$('q').value=$('q').value===el.dataset.b?'':el.dataset.b;render()});
   wire('models',models,detail);
@@ -248,7 +264,7 @@ function vStores(){
 /* ================= Detail / edit scan ================= */
 function detail(r){
   $('mbox').style.gridTemplateColumns='';
-  const det=[['Rating',fmt(r.rating)+(r.ratingLabel?' ('+r.ratingLabel+')':'')],['Brand',r.brand],['Model',r.model],['Product Type',r.category],['Monthly kWh',r.kwh],['Capacity',r.capacity?r.capacity+' '+(r.capacityUnit||''):''],['Power Input',r.power?r.power+' W':''],['Refrigerant',r.refrigerant],['Installation',r.installType],['Issuance Year',r.year],['CN',r.cn],
+  const det=[['Rating',fmt(r.rating)+(r.ratingLabel?' ('+r.ratingLabel+')':'')],['Brand',r.brand],['Model',r.model],['Product Type',r.category],['Monthly kWh',r.kwh],['Capacity',r.capacity?r.capacity+' '+(r.capacityUnit||''):''],['Power Input',r.power?r.power+' W':''],['Refrigerant',r.refrigerant],['Installation',r.installType],['Stars',r.stars===''||r.stars==null?'':starTxt(r.stars)],['Issuance Year',r.year],['CN',r.cn],
     ['Store',(r.store||'')+(r.sid?' (ID '+r.sid+')':' — hindi tugma sa store list')],['Region',r.R],['TS',r.T],['Agency',r.A],['Scanned by',(r.respondentName||r.ts||'')+(r.respondentType?' · '+r.respondentType:'')],['Entry',r.entryMode==='Manual'?'Manual entry (walang picture)':r.entryMode||'Scan'],['Nabasa sa picture',r.ocrRead],['Problema',(r.bad||[]).concat(r.soft||[]).join(', ')],['Scanned',dt(r.timestamp)],['Remarks',r.remarks]];
   const pic=r.photoUrl?String(r.photoUrl).replace(/sz=w\d+/,'sz=w1200'):'';
   $('mbox').innerHTML=`<div>${pic?`<img src="${esc(pic)}">`:'<div class="empty">No image</div>'}</div>
@@ -258,10 +274,11 @@ function detail(r){
   if(adminKey&&r.id){$('dEdit').onclick=()=>editEntry(r);$('dDel').onclick=()=>delEntry(r)}
 }
 function closeModal(){$('modal').style.display='none';$('mbox').style.gridTemplateColumns='';$('mbox').style.maxWidth=''}
-const EDIT_FIELDS=[['rating','EER / Rating','num'],['brand','Brand','brand'],['model','Model'],['category','Product Type'],['kwh','Monthly kWh','num'],['capacity','Capacity','num'],['capacityUnit','Capacity unit'],['power','Power Input (W)','num'],['year','Issuance Year'],['cn','CN'],['refrigerant','Refrigerant'],['installType','Installation Type'],['respondentType','Scanned by (type)','rtype'],['respondentName','Scanned by (name)'],['remarks','Remarks','full']];
+const EDIT_FIELDS=[['rating','EER / Rating','num'],['brand','Brand','brand'],['model','Model'],['category','Product Type'],['kwh','Monthly kWh','num'],['capacity','Capacity','num'],['capacityUnit','Capacity unit'],['power','Power Input (W)','num'],['year','Issuance Year'],['cn','CN'],['refrigerant','Refrigerant'],['installType','Installation Type','type'],['stars','Stars sa label','stars'],['respondentType','Scanned by (type)','rtype'],['respondentName','Scanned by (name)'],['remarks','Remarks','full']];
 function editEntry(r){
   const fld=([k,l,t])=>{const v=r[k]==null||(typeof r[k]==='number'&&isNaN(r[k]))?'':r[k];
     if(t==='brand') return `<div><label>${l}</label><select id="e_${k}">${[...new Set([...TARGET_BRANDS,v].filter(Boolean))].map(b=>`<option${b===v?' selected':''}>${esc(b)}</option>`).join('')}</select></div>`;
+    if(t==='type'||t==='stars'){const l2=t==='type'?['',...TYPES]:['','1','2','3','4','5','Wala'];return `<div><label>${l}</label><select id="e_${k}">${[...new Set([...l2,String(v)])].map(b=>`<option value="${esc(b)}"${b===String(v)?' selected':''}>${esc(b===''?'—':t==='stars'?starTxt(b):b)}</option>`).join('')}</select></div>`}
     if(t==='rtype') return `<div><label>${l}</label><select id="e_${k}">${['TS','Promoter'].map(b=>`<option${b===(v||'TS')?' selected':''}>${b}</option>`).join('')}</select></div>`;
     if(t==='full') return `<div class="full"><label>${l}</label><textarea id="e_${k}" rows="2">${esc(v)}</textarea></div>`;
     return `<div><label>${l}</label><input id="e_${k}" value="${esc(v)}"${t==='num'?' inputmode="decimal"':''}></div>`};
@@ -355,19 +372,22 @@ async function exportXlsx(only){
   let X;try{X=await needXlsx()}catch(e){return alert(e.message)}
   const wb=X.utils.book_new(),f=F(),add=(name,rows)=>{const ws=X.utils.aoa_to_sheet(rows);ws['!cols']=rows[0].map((h,i)=>({wch:Math.min(45,Math.max(8,...rows.slice(0,300).map(r=>String(r[i]??'').length)))}));X.utils.book_append_sheet(wb,ws,name)};
   const st=fStores(),none=st.filter(s=>!s.scans);
-  const noneRows=[['Store ID','Store Name','Region','TS','Type','Grade','Promoter','Dealer','Agency']].concat(none.map(s=>[s.id,s.name,s.region,s.ts,s.outbase?'Outbase':'Regular',s.grade,s.promoter,s.dealer,s.agency]));
+  const noneRows=[['Store ID','Store Name','Region','TS','Type','Grade','Promoter','Dealer','Agency','Remark ng TS','Remark detalye','Remark date']].concat(none.map(s=>[s.id,s.name,s.region,s.ts,s.outbase?'Outbase':'Regular',s.grade,s.promoter,s.dealer,s.agency,s.rmk?s.rmk.reason:'',s.rmk?s.rmk.note:'',s.rmk?new Date(s.rmk.timestamp).toLocaleString('en-PH'):'']));
+  const rmkRows=[['Date','Dahilan','Detalye','Store ID','Store Name','Region','TS','Agency','Sumagot','Scans ngayon']].concat(RMK.filter(x=>st.includes(x.S)).map(x=>[new Date(x.timestamp).toLocaleString('en-PH'),x.reason,x.note,x.S.id,x.S.name,x.S.region,x.S.ts,x.S.agency,x.respondentName,x.S.scans]));
+  if(only&&only[0]==='rmk'){add('Store Remarks',rmkRows)}else{
   if(!only){
     const ts=l=>l==='ts',ach=l=>[[l==='agency'?'Agency':l==='region'?'Region':'TS'].concat(ts(l)?['Region','Agency']:[],['Active Stores','Stores with Scan','Stores without Scan','Achievement %','Total Scans'],ts(l)?['Last Scan']:['TS reporting','TS total'])].concat(achRows(l).sort((a,b)=>b.pct-a.pct).map(o=>[o.name].concat(ts(l)?[o.region,o.agency]:[],[o.stores,o.scanned,o.none,o.pct,o.scans],ts(l)?[o.last?new Date(o.last).toLocaleString('en-PH'):'']:[o.nTsOn,o.nTs])));
     add('Agency Summary',ach('agency'));add('Region Summary',ach('region'));add('TS Summary',ach('ts'));
   }
   add('Stores Without Scan',noneRows);
   if(!only){
+    add('Store Remarks',rmkRows);
     add('Store Coverage',[['Store ID','Store Name','Region','TS','Agency','Type','Status','Scans','Last Scan','Note']].concat(fStores(true).map(s=>[s.id,s.name,s.region,s.ts,s.agency,s.outbase?'Outbase':'Regular',s.status,s.scans,s.last?new Date(s.last).toLocaleString('en-PH'):'',s.note])));
-    const keys=[['timestamp','Date'],['A','Agency'],['R','Region'],['T','TS'],['sid','Store ID'],['store','Store'],['respondentType','Scanned By Type'],['respondentName','Scanned By'],['entryMode','Entry (Scan / Manual)'],['ocrRead','Nabasa sa picture'],['brand','Brand'],['model','Model'],['category','Product Type'],['ratingLabel','Rating Label'],['rating','Rating'],['kwh','Monthly kWh'],['capacity','Capacity'],['capacityUnit','Capacity Unit'],['power','Power Input (W)'],['refrigerant','Refrigerant'],['installType','Installation Type'],['year','Issuance Year'],['cn','CN'],['qrLink','DOE QR Link'],['remarks','Remarks'],['photoUrl','Photo'],['id','Scan ID']];
+    const keys=[['timestamp','Date'],['A','Agency'],['R','Region'],['T','TS'],['sid','Store ID'],['store','Store'],['respondentType','Scanned By Type'],['respondentName','Scanned By'],['entryMode','Entry (Scan / Manual)'],['ocrRead','Nabasa sa picture'],['brand','Brand'],['model','Model'],['category','Product Type'],['ratingLabel','Rating Label'],['rating','Rating'],['kwh','Monthly kWh'],['capacity','Capacity'],['capacityUnit','Capacity Unit'],['power','Power Input (W)'],['refrigerant','Refrigerant'],['installType','Installation Type'],['stars','Stars'],['year','Issuance Year'],['cn','CN'],['qrLink','DOE QR Link'],['remarks','Remarks'],['photoUrl','Photo'],['id','Scan ID']];
     add('Scans',[keys.map(k=>k[1])].concat(fRec().map(r=>keys.map(([k])=>k==='timestamp'?new Date(r[k]).toLocaleString('en-PH'):(k==='rating'&&isNaN(r[k]))?'':r[k]??''))));
-  }
+  }}
   const tag=[f.a,f.r,f.t].filter(Boolean).join('_').replace(/[^\w]+/g,'-');
-  X.writeFile(wb,'Competitor_DOE_Scan'+(only?'_No-Scan':'')+(tag?'_'+tag:'')+'_'+new Date().toISOString().slice(0,10)+'.xlsx');
+  X.writeFile(wb,'Competitor_DOE_Scan'+(only?(only[0]==='rmk'?'_Store-Remarks':'_No-Scan'):'')+(tag?'_'+tag:'')+'_'+new Date().toISOString().slice(0,10)+'.xlsx');
 }
 
 /* ================= One-pager report: PDF / PNG (A4 landscape, sumusunod sa Agency / Region / TS) ================= */

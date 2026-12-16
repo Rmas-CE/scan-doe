@@ -84,6 +84,14 @@ select:disabled{background:#f3f5f9;color:#9aa1b2}
     <div class="seg"><button id="rTS" class="on">TS</button><button id="rPR">Promoter</button></div>
     <div id="prWrap" style="display:none"><label class="req">Pangalan ng Promoter</label><input id="prName" placeholder="Buong pangalan"></div>
     <p class="tip" id="prTip"></p>
+    <div id="rmkNow" class="mnote" style="display:none"></div>
+    <button class="ghost" id="rmkBtn" type="button">📝 Walang mai-scan sa store na ito? Maglagay ng remark</button>
+    <div id="rmkBox" style="display:none">
+      <label class="req">Dahilan</label><select id="rmkReason"></select>
+      <label id="rmkNoteL">Detalye (optional)</label><textarea id="rmkNote" rows="2" placeholder="hal. 2025 label pa lahat ng aircon sa display"></textarea>
+      <button class="btn primary" id="rmkSend" type="button">I-submit ang remark</button>
+      <div class="status" id="rmkStatus"></div>
+    </div>
   </div>
   <div class="status" id="sstatus"></div>
 </div>
@@ -117,7 +125,11 @@ select:disabled{background:#f3f5f9;color:#9aa1b2}
     <div><label class="req">Issuance Year</label><input id="year" inputmode="numeric" maxlength="4"></div>
   </div>
   <label>Refrigerant</label><input id="refrigerant">
-  <label>Installation Type</label><input id="installType">
+  <div class="grid">
+    <div><label class="req">Installation Type</label><select id="installType"></select></div>
+    <div><label class="req">Stars sa label</label><select id="stars"></select></div>
+  </div>
+  <p class="tip" id="kwhTip" style="display:none"></p>
   <label>CN (Certificate No.)</label><input id="cn">
   <div class="qr" id="qrline"></div>
   <label>Remarks</label><textarea id="remarks" rows="2" placeholder="Optional (e.g. SRP, display location)"></textarea>
@@ -132,6 +144,15 @@ let qrText='',photoData='';
 if(TEST_MODE) $('modeTag').innerHTML='<span class="mode">TEST MODE</span>';
 $('chips').innerHTML=TARGET_BRANDS.map(b=>'<span>'+b+'</span>').join('');
 $('brand').innerHTML='<option value="">— Piliin —</option>'+TARGET_BRANDS.map(b=>`<option>${b}</option>`).join('');
+$('installType').innerHTML='<option value="">— Piliin —</option>'+TYPES.map(t=>`<option>${t}</option>`).join('');
+$('stars').innerHTML='<option value="">— Bilangin ang star sa label —</option>'+[1,2,3,4,5].map(n=>`<option value="${n}">${'★'.repeat(n)} (${n})</option>`).join('')+'<option value="Wala">Walang star sa label</option>';
+$('rmkReason').innerHTML='<option value="">— Piliin —</option>'+REMARK_REASONS.map(r=>`<option>${r}</option>`).join('');
+// Type, EER, capacity at kWh ng model mula sa ibang scan (eer-ref.js). null kapag hindi kilala.
+const refModel=m=>{const k=nk(m);if(typeof MODEL_REF==='undefined'||k.length<6)return null;if(MODEL_REF[k])return MODEL_REF[k];
+  if(k.length<9)return null;const v=Object.keys(MODEL_REF).filter(x=>x.startsWith(k)).map(x=>MODEL_REF[x]);
+  return v.length&&v.every(x=>JSON.stringify(x)===JSON.stringify(v[0]))?v[0]:null};
+// kWh/month = capacity ÷ EER × oras: kWh × EER ÷ capacity ay laging 95–135. Labas dito = mali ang basa (hal. nawalang decimal).
+const kwhOk=(k,e,c)=>k>0&&e>0&&c>0&&k*e/c>=95&&k*e/c<=135;
 const mem={get:k=>{try{return JSON.parse(localStorage.getItem('els2_'+k))}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem('els2_'+k,JSON.stringify(v))}catch(e){}}};
 
 function status(msg,cls,id){const s=$(id||'status');s.style.display=msg?'block':'none';s.className='status s-'+cls;s.innerHTML=msg}
@@ -188,9 +209,9 @@ $('prName').oninput=saveMem;
 function saveMem(){mem.set('pick',{agency:$('agency').value,region:CUR?CUR.region:$('region').value,ts:CUR?CUR.ts:$('ts').value,id:CUR?CUR.id:'',rtype:RTYPE,prName:$('prName').value.trim()});
   if(CUR){$('region').value=CUR.region;fillTs();$('ts').value=CUR.ts}}
 async function loadScanned(){
-  const id=CUR.id;SCANNED=(mem.get('scanned')||{})[id]||[];showScanned();
+  const id=CUR.id;SCANNED=(mem.get('scanned')||{})[id]||[];showScanned();RMKS=[];showRmk();$('rmkBox').style.display='none';
   const j=await apiPost({action:'storeScans',storeId:id});
-  if(j.ok&&CUR&&CUR.id===id){SCANNED=j.scans;const all=mem.get('scanned')||{};all[id]=SCANNED;mem.set('scanned',all);showScanned()}
+  if(j.ok&&CUR&&CUR.id===id){SCANNED=j.scans;RMKS=j.remarks||[];showRmk();const all=mem.get('scanned')||{};all[id]=SCANNED;mem.set('scanned',all);showScanned()}
 }
 function showScanned(){
   const c=mem.get('counts')||{};c[CUR.id]=SCANNED.length;mem.set('counts',c);
@@ -229,7 +250,7 @@ setTimeout(()=>{if(window.Tesseract) getWorkers().catch(()=>{})},800);
    pero puwede pa ring kumuha ng picture kapag pinayagan sila. ---------- */
 const NOPHOTO=/(^|[^A-Z])(SM|STAR)[\s_-]*APPLIANCE/i;
 const noPhoto=s=>!!s&&NOPHOTO.test(s.name);
-let MODE='Scan',OCR={},refOk='';
+let MODE='Scan',OCR={},refOk='',kwhKeep='';
 // Beripikadong EER ng model (eer-ref.js) — galing sa mga picture na na-check na. '' kapag hindi pa kilala ang model.
 const refEER=m=>{const k=nk(m);if(typeof EER_REF==='undefined'||k.length<6)return '';if(EER_REF[k])return EER_REF[k];
   if(k.length<9)return '';                              // kulang ang na-type na model (hal. 42CEP009308): gamitin kung iisa ang EER ng lahat ng tugma
@@ -283,7 +304,8 @@ function fill(p,br){
   $('rating').value=p.rating!==''&&p.rating!=null?(+p.rating).toFixed(2):'';
   $('ratingLbl').textContent=p.ratingLabel||'Energy Efficiency Rating';
   $('brand').value=TARGET_BRANDS.includes(br)?br:'';
-  ['model','year','refrigerant','installType','cn'].forEach(k=>$(k).value=p[k]??'');
+  ['model','year','refrigerant','cn'].forEach(k=>$(k).value=p[k]??'');
+  $('stars').value='';
   $('category').value='Air Conditioner';
   // Taon: kapag malinaw na nabasa sa label, hindi na puwedeng palitan
   $('year').readOnly=MODE==='Scan'&&!!p.yearSure&&p.year===REQUIRED_YEAR;
@@ -295,12 +317,54 @@ function fill(p,br){
   if(MODE==='Scan'&&p.ratingView){rv.innerHTML='<img alt=""><small>Ito ang numerong nabasa sa label</small>';rv.querySelector('img').src=p.ratingView.toDataURL('image/jpeg',.8);rv.style.display='block'}
   else{rv.innerHTML='';rv.style.display='none'}
   ['kwh','capacity','power'].forEach(k=>$(k).value=p[k]!==''&&p[k]!=null&&!isNaN(p[k])?(+p[k]).toFixed(2):'');
-  $('capUnit').textContent=p.capacityUnit||'kW';
+  $('capUnit').textContent='kW';                       // aircon: laging kW (madalas magulo ang basa ng unit)
+  // Type: nabasa sa label, o (kung hindi mabasa) ang Type ng model sa ibang scan
+  const mr=refModel(p.model);
+  $('installType').value=canonType(p.installType)&&canonType(p.installType)!=='Split Type'?canonType(p.installType):(mr&&mr[0])||canonType(p.installType);
+  fixKwh(MODE==='Scan');
   $('qrline').innerHTML=MODE==='Manual'?'Manual entry — walang picture':qrText?'QR: <a href="'+esc(qrText)+'" target="_blank" rel="noopener">DOE link ✓</a>':'QR: hindi nabasa (ok lang)';
   $('entryTag').style.display=MODE==='Manual'?'':'none';
   $('resTitle').textContent=MODE==='Manual'?'I-type ang nasa DOE label':'I-check at i-edit kung mali';
   $('result').style.display='block';$('result').scrollIntoView({behavior:'smooth',block:'start'});
 }
+
+/* kWh/month: itama ang malinaw na maling basa (5100 → 51.00) o kunin sa ibang scan ng parehong model kung pareho ang EER.
+   auto=true: galing sa scan (itatama nang kusa, may paalala). Ibinabalik kung tugma na ang kWh. */
+function fixKwh(auto){
+  const n=k=>parseFloat(String($(k).value).replace(/,/g,'')),e=n('rating'),c=n('capacity'),k=n('kwh'),mr=refModel($('model').value),tip=$('kwhTip');
+  tip.style.display='none';
+  if(kwhOk(k,e,c)) return true;
+  let msg='';
+  if(auto&&k&&e&&c){for(const d of [100,10]) if(kwhOk(k/d,e,c)){$('kwh').value=(k/d).toFixed(2);msg='kWh inayos: '+k+' → '+(k/d).toFixed(2)+' (nawala ang decimal sa basa).';break}}
+  if(!msg&&auto&&mr&&mr.length>1&&Math.abs(mr[1]-e)<0.006){
+    if(!(c>=0.5&&c<=15)||Math.abs(c-mr[2])>0.006&&!kwhOk(k,e,mr[2])) $('capacity').value=mr[2].toFixed(2);
+    $('kwh').value=mr[3].toFixed(2);msg='kWh/capacity kinuha sa ibang scan ng model na ito ('+mr[3].toFixed(2)+' kWh, '+mr[2].toFixed(2)+' kW).'}
+  if(msg){tip.innerHTML='ℹ️ '+esc(msg)+' Ikumpara sa label.';tip.style.display='block';return true}
+  return false;
+}
+['kwh','capacity','rating'].forEach(k=>$(k).addEventListener('change',()=>{$('kwhTip').style.display='none'}));
+
+/* ================= Store remark: walang mai-scan (hal. wala pang 2026 DOE label) ================= */
+let RMKS=[];
+function showRmk(){const x=RMKS[RMKS.length-1],b=$('rmkNow');
+  if(!x){b.style.display='none';return}
+  b.style.display='block';b.innerHTML='📝 May remark na ang store na ito: <b>'+esc(x.reason)+'</b>'+(x.note?' — '+esc(x.note):'')+'<br><small>'+esc(x.respondentName||'')+' · '+new Date(x.timestamp).toLocaleString('en-PH',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+'</small>'}
+$('rmkBtn').onclick=()=>{const o=$('rmkBox').style.display==='none';$('rmkBox').style.display=o?'block':'none';status('','info','rmkStatus')};
+$('rmkReason').onchange=()=>{const o=$('rmkReason').value==='Iba pa';$('rmkNoteL').textContent=o?'Isulat ang dahilan':'Detalye (optional)';$('rmkNoteL').className=o?'req':''};
+let RMK_ID='';
+$('rmkSend').onclick=async()=>{
+  if(!needInfo()) return;const reason=$('rmkReason').value,note=$('rmkNote').value.trim();
+  if(!reason){$('rmkReason').focus();status('Piliin ang dahilan.','err','rmkStatus');return}
+  if(reason==='Iba pa'&&!note){$('rmkNote').focus();status('Isulat ang dahilan.','err','rmkStatus');return}
+  if(!RMK_ID) RMK_ID='RMK-'+Date.now().toString(36).toUpperCase()+Math.random().toString(36).slice(2,5).toUpperCase();
+  const b=$('rmkSend');b.disabled=true;b.textContent='Sending…';
+  const j=await apiPost({action:'storeRemark',id:RMK_ID,storeId:CUR.id,reason,note,respondentType:RTYPE,respondentName:respondent()});
+  b.disabled=false;b.textContent='I-submit ang remark';
+  if(!j.ok){status('❌ Hindi na-send: '+esc(j.error||'Server error')+'. Subukan ulit.','err','rmkStatus');return}
+  RMK_ID='';RMKS.push({reason,note,respondentName:respondent(),timestamp:new Date().toISOString()});showRmk();
+  $('rmkBox').style.display='none';$('rmkReason').value='';$('rmkNote').value='';
+  status('✅ Na-save ang remark para sa '+esc(CUR.name)+'.','ok','sstatus');
+};
 
 /* ================= 3. Submit ================= */
 $('submitBtn').onclick=async()=>{
@@ -320,13 +384,22 @@ $('submitBtn').onclick=async()=>{
     $('useRef').onclick=()=>{$('rating').value=ref.toFixed(2);$('submitBtn').onclick()};
     $('keepEer').onclick=()=>{refOk=okKey;$('submitBtn').onclick()};
     return}
+  if(!v('installType')){$('installType').focus();status('Piliin ang Installation Type (nasa label).','err');return}
+  if(!v('stars')){$('stars').focus();status('Bilangin ang star sa label at piliin sa <b>Stars sa label</b>.','err');return}
+  // kWh/month: dapat tugma sa EER at capacity (kWh × EER ÷ capacity = 95–135)
+  const nv=k=>parseFloat(v(k).replace(/,/g,'')),kw=nv('kwh'),cp=nv('capacity'),kOk=nk(v('model'))+'|'+v('kwh')+'|'+v('capacity');
+  if(v('kwh')&&v('capacity')&&!kwhOk(kw,er,cp)&&kwhKeep!==kOk){
+    if(fixKwh(true)){status('ℹ️ Inayos ang kWh/capacity (tingnan sa ilalim ng Stars). Ikumpara sa label, tapos Submit ulit.','warn');$('kwhTip').scrollIntoView({behavior:'smooth',block:'center'});return}
+    const exp=Math.round(cp/er*111);
+    status('⚠️ Ang Monthly kWh (<b>'+esc(v('kwh'))+'</b>) ay hindi tugma sa EER '+er.toFixed(2)+' at capacity '+esc(v('capacity'))+' kW — mga <b>'+exp+'</b> dapat. Baka mali ang basa (hal. nawalang tuldok). Tingnan ulit ang label.<br><button type="button" class="ghost" id="keepKwh">'+esc(v('kwh'))+' talaga ang nasa label</button>','warn');
+    $('kwh').focus();$('keepKwh').onclick=()=>{kwhKeep=kOk;$('submitBtn').onclick()};return}
   const key=[CUR.id,nk(v('model')),v('rating')].join('|');
   if(!LAST.key||LAST.key!==key) LAST={key,id:'ELS-'+Date.now().toString(36).toUpperCase()+Math.random().toString(36).slice(2,5).toUpperCase()};
   const rec={id:LAST.id,timestamp:new Date().toISOString(),storeId:CUR.id,store:CUR.name,region:CUR.region,ts:CUR.ts,agency:CUR.agency,area:'',
     respondentType:RTYPE,respondentName:respondent(),entryMode:MODE,
     ocrRead:MODE==='Scan'?['EER '+(OCR.rating!==''&&OCR.rating!=null?(+OCR.rating).toFixed(2):'?')+(OCR.sure?' sure':' check'),'Year '+(OCR.year||'?')+(OCR.yearSure?' sure':''),(+OCR.rating).toFixed(2)!==er.toFixed(2)?'EER pinalitan':'',ref&&er!==ref?'iba sa ref '+ref.toFixed(2):''].filter(Boolean).join(' · '):'',
     brand:v('brand'),model:v('model').toUpperCase(),category:'Air Conditioner',rating:er,ratingLabel:$('ratingLbl').textContent,kwh:v('kwh'),capacity:v('capacity'),capacityUnit:$('capUnit').textContent,
-    power:v('power'),refrigerant:v('refrigerant'),installType:v('installType'),year:v('year'),cn:v('cn').toUpperCase(),qrLink:qrText,remarks:v('remarks')};
+    power:v('power'),refrigerant:v('refrigerant'),installType:v('installType'),stars:v('stars'),year:v('year'),cn:v('cn').toUpperCase(),qrLink:qrText,remarks:v('remarks')};
   const b=$('submitBtn');b.disabled=true;b.textContent='Sending…';
   try{
     const j=await apiPost({action:'submit',record:rec,photo:photoData});

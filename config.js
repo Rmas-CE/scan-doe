@@ -10,6 +10,14 @@ const TEST_MODE = !SCRIPT_URL || /[?&]test=1/.test(location.search);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const nk = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+/* Installation Type: iisang sulat (pareho sa canonType_ ng Code.gs) */
+const TYPES = ['Split Type - Wall Mounted', 'Split Type - Floor Mounted', 'Split Type - Ceiling/Cassette', 'Window Type', 'Portable', 'Split Type'];
+const canonType = t => { const s = String(t || '').toLowerCase().trim(); if (!s) return '';
+  if (/wall/.test(s)) return TYPES[0]; if (/floor|standing/.test(s)) return TYPES[1]; if (/ceil|cassette/.test(s)) return TYPES[2];
+  if (/wind|^win|^wi$/.test(s)) return TYPES[3]; if (/portable/.test(s)) return TYPES[4]; if (/^spl|split/.test(s)) return TYPES[5]; return ''; };
+/* Stars sa DOE label: '1'–'5', 'Wala' (walang star sa label), '' = hindi pa nabibilang */
+const starTxt = v => { const t = String(v ?? '').trim(); return /^[1-5]$/.test(t) ? '★'.repeat(+t) + ' (' + t + ')' : /^wala/i.test(t) ? 'Walang star' : 'Hindi pa nabibilang'; };
+const REMARK_REASONS = ['Wala pang 2026 DOE label sa store', 'Walang competitor aircon na naka-display', 'Hindi pinayagang mag-scan', 'Sarado ang store', 'Iba pa'];
 const canonBrand = b => { const u = String(b || '').toUpperCase().trim(); for (const t of TARGET_BRANDS) { if (new RegExp('(^|[^A-Z])' + t + '([^A-Z]|$)').test(u)) return t; } return u; };
 
 /** GET: action = 'stores' (form) o 'list' (dashboard) */
@@ -39,13 +47,24 @@ const LocalApi = (() => {
   return {
     get(action) {
       if (action === 'stores') return { ok: true, stores: stores().filter(x => x.status === 'ACTIVE').map(x => [x.id, x.name, x.region, x.ts, x.outbase ? 1 : 0, x.agency || '']) };
-      return { ok: true, records: recs(), stores: stores().map(out) };
+      return { ok: true, records: recs(), stores: stores().map(out), remarks: ld('els_remarks') };
     },
     post(b) {
       const S = stores();
       switch (b.action) {
         case 'check': return { ok: true, duplicate: dup(b.storeId, b.model, b.qr, b.cn) };
-        case 'storeScans': return { ok: true, scans: recs().filter(o => sid(o, S) === b.storeId).map(o => [o.brand, o.model, o.rating, o.respondentName || o.ts, o.timestamp]) };
+        case 'storeScans': return { ok: true, scans: recs().filter(o => sid(o, S) === b.storeId).map(o => [o.brand, o.model, o.rating, o.respondentName || o.ts, o.timestamp]),
+          remarks: ld('els_remarks').filter(x => x.storeId === b.storeId) };
+        case 'storeRemark': {
+          const st = S.find(x => x.id === b.storeId);
+          if (!REMARK_REASONS.includes(b.reason)) return { ok: false, error: 'Piliin ang dahilan.' };
+          if (b.reason === 'Iba pa' && !String(b.note || '').trim()) return { ok: false, error: 'Isulat ang dahilan.' };
+          if (!st || st.status !== 'ACTIVE') return { ok: false, error: 'Store not found / CLOSED' };
+          const L = ld('els_remarks'); if (L.some(x => x.id === b.id)) return { ok: true, again: true };
+          L.push({ id: b.id, timestamp: new Date().toISOString(), storeId: st.id, store: st.name, region: st.region, ts: st.ts, agency: st.agency || '', reason: b.reason,
+            note: String(b.note || '').trim(), respondentType: b.respondentType, respondentName: b.respondentType === 'Promoter' ? b.respondentName : st.ts });
+          sv('els_remarks', L); return { ok: true };
+        }
         case 'submit': {
           const r = b.record, st = S.find(x => x.id === r.storeId);
           r.brand = canonBrand(r.brand);
@@ -60,6 +79,7 @@ const LocalApi = (() => {
           Object.assign(r, { store: st.name, region: st.region, ts: st.ts, agency: st.agency || '' });
           const d = dup(st.id, r.model, r.qrLink, r.cn); if (d) return { ok: false, code: 'duplicate', duplicate: d };
           r.entryMode = r.entryMode === 'Manual' ? 'Manual' : 'Scan';
+          r.installType = canonType(r.installType); r.stars = /^[1-5]$|^Wala$/.test(String(r.stars || '')) ? String(r.stars) : '';
           r.photoUrl = r.entryMode === 'Manual' ? '' : (b.photo || ''); const L = recs(); L.push(r); sv('els_records', L); return { ok: true };
         }
         case 'auth': return { ok: true };
